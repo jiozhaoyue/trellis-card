@@ -431,6 +431,9 @@ pub struct ProjectInfo {
     pub path: String,
     pub task_count: usize,
     pub last_activity: Option<String>,
+    /* 项目来源：root（用户根目录）/ machine（全机扫描）/ hook（Hook 动态发现）。
+    scan::project_info 本身不知道配置，先留空，由 list_projects 填充。 */
+    pub source: String,
 }
 
 fn is_directory(p: &Path) -> bool {
@@ -935,6 +938,7 @@ pub fn project_info(project_dir: &Path) -> ProjectInfo {
         } else {
             None
         },
+        source: String::new(),
     }
 }
 

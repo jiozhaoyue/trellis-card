@@ -4,6 +4,7 @@ mod focus;
 mod hook_cli;
 mod hook_install;
 mod ipc;
+mod machine_scan;
 mod platform;
 mod progress;
 mod runtime;
@@ -29,6 +30,15 @@ pub struct AppState {
     /* 项目发现缓存：list_projects / is_allowed_project 高频调用，避免每次重新扫 roots。
     TTL 2s，config 变更（roots/动态项目）时主动失效。 */
     projects_cache: Mutex<ProjectsCache>,
+    /* 全机扫描：同一时刻至多一个后台任务；进度单独存放供 get_machine_scan_state 读取。 */
+    scan: Mutex<Option<ScanHandle>>,
+    scan_progress: Mutex<machine_scan::ScanProgress>,
+}
+
+/* 后台扫描句柄：cancel 置位后 worker 尽快结束，join 在退出或重启扫描时回收。 */
+struct ScanHandle {
+    cancel: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    _join: std::thread::JoinHandle<()>,
 }
 
 #[derive(Default)]
@@ -303,16 +313,21 @@ fn register_dynamic_project(state: &AppState, path: &str) -> Option<(PathBuf, bo
 }
 
 fn discover_all_roots(cfg: &AppConfig) -> Vec<PathBuf> {
-    let mut seen = std::collections::HashSet::new();
-    let mut out = Vec::new();
+    let mut root_projects = Vec::new();
     for root in &cfg.roots {
         for dir in scan::discover_projects(&expand(root), 3) {
-            if seen.insert(dir.clone()) {
-                out.push(dir);
-            }
+            root_projects.push(dir);
         }
     }
-    out
+    /* 全机扫描结果持久化在 config，启动即可用；失效目录在此过滤。 */
+    let discovered: Vec<PathBuf> = cfg
+        .discovered_projects
+        .iter()
+        .map(|p| expand(p))
+        .filter(|dir| dir.join(".trellis").join("tasks").is_dir())
+        .collect();
+    /* 优先级：用户 roots > 全机发现；去重大小写不敏感（Windows）。 */
+    machine_scan::merge_projects(&[root_projects, discovered])
 }
 
 fn is_discovered_project(cfg: &AppConfig, project: &Path) -> bool {
@@ -810,6 +825,270 @@ fn set_wsl_distro(state: State<AppState>, distro: Option<String>) -> Result<(), 
     save_state(&state)
 }
 
+// ---------- 全机扫描 ----------
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct MachineScanOut {
+    enabled: bool,
+    include_removable: bool,
+    extra_exclude: Vec<String>,
+    cache_ttl_secs: u64,
+    discovered_count: usize,
+    wsl_supported: bool,
+}
+
+#[derive(serde::Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
+struct MachineScanPatch {
+    enabled: Option<bool>,
+    include_removable: Option<bool>,
+    extra_exclude: Option<Vec<String>>,
+    cache_ttl_secs: Option<u64>,
+}
+
+fn machine_scan_out(cfg: &AppConfig) -> MachineScanOut {
+    MachineScanOut {
+        enabled: cfg.machine_scan.enabled,
+        include_removable: cfg.machine_scan.include_removable,
+        extra_exclude: cfg.machine_scan.extra_exclude.clone(),
+        cache_ttl_secs: cfg.machine_scan.cache_ttl_secs,
+        discovered_count: cfg.discovered_projects.len(),
+        wsl_supported: cfg!(windows),
+    }
+}
+
+#[tauri::command]
+fn get_machine_scan_config(state: State<AppState>) -> MachineScanOut {
+    machine_scan_out(&state.config.lock().unwrap())
+}
+
+#[tauri::command]
+fn set_machine_scan_config(
+    state: State<AppState>,
+    patch: MachineScanPatch,
+) -> Result<MachineScanOut, String> {
+    let out = {
+        let mut cfg = state.config.lock().unwrap();
+        let scan = &mut cfg.machine_scan;
+        if let Some(v) = patch.enabled {
+            scan.enabled = v;
+        }
+        if let Some(v) = patch.include_removable {
+            scan.include_removable = v;
+        }
+        if let Some(v) = patch.extra_exclude {
+            scan.extra_exclude = v
+                .into_iter()
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty())
+                .collect();
+        }
+        if let Some(v) = patch.cache_ttl_secs {
+            scan.cache_ttl_secs = v.max(60);
+        }
+        machine_scan_out(&cfg)
+    };
+    save_state(&state)?;
+    Ok(out)
+}
+
+fn publish_scan_progress(app: &AppHandle, progress: &machine_scan::ScanProgress) {
+    let mut snapshot = progress.clone();
+    snapshot.elapsed_ms = now_seconds().saturating_sub(snapshot.started_at).max(0) as u64 * 1000;
+    {
+        let state = app.state::<AppState>();
+        *state.scan_progress.lock().unwrap() = snapshot.clone();
+    }
+    let _ = app.emit("machine-scan-progress", &snapshot);
+}
+
+/* 后台扫描主体：磁盘遍历 + WSL find。取消或失败都不写入 discovered_projects。 */
+fn run_machine_scan(
+    app: AppHandle,
+    cfg: AppConfig,
+    cancel: std::sync::Arc<std::sync::atomic::AtomicBool>,
+) {
+    use std::sync::atomic::Ordering;
+
+    let mut progress = machine_scan::ScanProgress {
+        phase: machine_scan::ScanPhase::Enumerating,
+        started_at: now_seconds(),
+        ..Default::default()
+    };
+    publish_scan_progress(&app, &progress);
+
+    let cache_path = config::app_config_dir().join("scan-cache.json");
+    let mut cache = machine_scan::ScanCache::load(&cache_path);
+    let opts = machine_scan::WalkOptions {
+        cache_ttl: Duration::from_secs(cfg.machine_scan.cache_ttl_secs.max(60)),
+        ..machine_scan::WalkOptions::default().with_extra_exclude(&cfg.machine_scan.extra_exclude)
+    };
+
+    let drives = machine_scan::fixed_drive_targets(cfg.machine_scan.include_removable);
+    let distros = if cfg!(windows) {
+        platform::detect_wsl_distros()
+    } else {
+        Vec::new()
+    };
+    progress.targets_total = drives.len() + distros.len();
+    progress.phase = machine_scan::ScanPhase::Walking;
+    publish_scan_progress(&app, &progress);
+
+    let mut found: Vec<Vec<PathBuf>> = Vec::new();
+    let mut errors: Vec<String> = Vec::new();
+
+    for target in &drives {
+        if cancel.load(Ordering::Relaxed) {
+            break;
+        }
+        let mut roots = machine_scan::walk_target(
+            target,
+            &mut cache,
+            &opts,
+            &cancel,
+            &mut progress,
+            &mut |p| publish_scan_progress(&app, p),
+        );
+        found.push(std::mem::take(&mut roots));
+        progress.targets_done += 1;
+        publish_scan_progress(&app, &progress);
+    }
+
+    if cfg!(windows) {
+        let drive_labels: Vec<String> = drives.iter().map(|t| t.label.clone()).collect();
+        for distro in &distros {
+            if cancel.load(Ordering::Relaxed) {
+                break;
+            }
+            progress.current_target = distro.clone();
+            progress.current_path = format!("\\\\wsl$\\{distro}");
+            publish_scan_progress(&app, &progress);
+            match machine_scan::wsl_project_roots(distro, &drive_labels) {
+                Ok(mut roots) => found.push(std::mem::take(&mut roots)),
+                Err(error) => errors.push(format!("WSL {distro}: {error}")),
+            }
+            progress.targets_done += 1;
+            publish_scan_progress(&app, &progress);
+        }
+    }
+
+    let cancelled = cancel.load(Ordering::Relaxed);
+    if cancelled {
+        progress.phase = machine_scan::ScanPhase::Cancelled;
+        progress.message = "已取消".into();
+        publish_scan_progress(&app, &progress);
+        let _ = app.emit(
+            "machine-scan-done",
+            serde_json::json!({ "projects": [], "errors": errors, "cancelled": true }),
+        );
+        return;
+    }
+
+    /* 目录联接会把同一项目暴露成多条路径；解析到真实路径后再去重，
+    只保留源仓库一份。 */
+    let canonical: Vec<Vec<PathBuf>> = found
+        .into_iter()
+        .map(|group| {
+            group
+                .into_iter()
+                .map(|p| machine_scan::canonical_project(&p))
+                .collect()
+        })
+        .collect();
+    let merged = machine_scan::merge_projects(&canonical);
+    let stored: Vec<String> = merged
+        .iter()
+        .map(|p| platform::strip_device_prefix(&p.to_string_lossy()))
+        .collect();
+    progress.projects_found = stored.len();
+
+    {
+        let state = app.state::<AppState>();
+        let save_error = {
+            let mut cfg_now = state.config.lock().unwrap();
+            cfg_now.discovered_projects = stored.clone();
+            if !stored.is_empty() {
+                cfg_now.initialized = true;
+            }
+            config::save(&cfg_now).err()
+        };
+        if let Some(error) = save_error {
+            errors.push(format!("保存扫描结果失败: {error}"));
+        }
+        invalidate_projects_cache(&state);
+    }
+
+    cache.evict(machine_scan::MAX_CACHE_ENTRIES);
+    if let Err(error) = cache.save(&cache_path) {
+        eprintln!("[machine-scan] 缓存保存失败: {error}");
+    }
+
+    progress.phase = machine_scan::ScanPhase::Done;
+    progress.message = format!("发现 {} 个项目", stored.len());
+    publish_scan_progress(&app, &progress);
+    let _ = app.emit(
+        "machine-scan-done",
+        serde_json::json!({ "projects": stored, "errors": errors, "cancelled": false }),
+    );
+}
+
+#[tauri::command]
+fn start_machine_scan(
+    app: AppHandle,
+    state: State<AppState>,
+) -> Result<machine_scan::ScanProgress, String> {
+    /* 先取消上一次：不 join（同步命令跑在主线程，join 会冻 UI），旧 worker 检测到
+    cancel 后不会写 config。 */
+    if let Some(previous) = state.scan.lock().unwrap().take() {
+        previous
+            .cancel
+            .store(true, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    let cfg = state.config.lock().unwrap().clone();
+    let cancel = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let progress = machine_scan::ScanProgress {
+        phase: machine_scan::ScanPhase::Enumerating,
+        started_at: now_seconds(),
+        message: "正在枚举扫描目标…".into(),
+        ..Default::default()
+    };
+    *state.scan_progress.lock().unwrap() = progress.clone();
+
+    let thread_cancel = cancel.clone();
+    let thread_app = app.clone();
+    let join = std::thread::spawn(move || run_machine_scan(thread_app, cfg, thread_cancel));
+    *state.scan.lock().unwrap() = Some(ScanHandle {
+        cancel,
+        _join: join,
+    });
+    Ok(progress)
+}
+
+#[tauri::command]
+fn cancel_machine_scan(state: State<AppState>) -> machine_scan::ScanProgress {
+    if let Some(handle) = state.scan.lock().unwrap().take() {
+        handle
+            .cancel
+            .store(true, std::sync::atomic::Ordering::Relaxed);
+    }
+    let mut progress = state.scan_progress.lock().unwrap();
+    if !matches!(
+        progress.phase,
+        machine_scan::ScanPhase::Done | machine_scan::ScanPhase::Failed
+    ) {
+        progress.phase = machine_scan::ScanPhase::Cancelled;
+        progress.message = "已取消".into();
+    }
+    progress.clone()
+}
+
+#[tauri::command]
+fn get_machine_scan_state(state: State<AppState>) -> machine_scan::ScanProgress {
+    state.scan_progress.lock().unwrap().clone()
+}
+
 #[tauri::command]
 fn complete_setup(state: State<AppState>) -> Result<(), String> {
     let mut cfg = state.config.lock().unwrap();
@@ -871,10 +1150,37 @@ fn open_url(url: String) -> Result<(), String> {
 
 #[tauri::command]
 fn list_projects(state: State<AppState>) -> Vec<scan::ProjectInfo> {
-    cached_discover_all(&state)
-        .iter()
-        .map(|dir| scan::project_info(dir))
-        .collect()
+    let cfg = state.config.lock().unwrap().clone();
+    let mut out = Vec::new();
+    for dir in cached_discover_all(&state) {
+        let mut info = scan::project_info(&dir);
+        info.source = project_source(&cfg, &dir);
+        out.push(info);
+    }
+    out
+}
+
+/* 判定项目来源，供前端标注「全机发现」。顺序即优先级：root > machine > hook。 */
+fn project_source(cfg: &AppConfig, dir: &Path) -> String {
+    let target = dir.to_string_lossy().to_lowercase();
+    let under_root = |root: &str| {
+        let root = expand(root).to_string_lossy().to_lowercase();
+        target == root
+            || target.starts_with(&format!("{root}\\"))
+            || target.starts_with(&format!("{root}/"))
+    };
+    let same = |p: &str| {
+        platform::path_eq_ignore_case(&expand(p).to_string_lossy(), &dir.to_string_lossy())
+    };
+    if cfg.roots.iter().any(|r| under_root(r)) {
+        "root".into()
+    } else if cfg.discovered_projects.iter().any(|p| same(p)) {
+        "machine".into()
+    } else if cfg.dynamic_projects.iter().any(|p| same(p)) {
+        "hook".into()
+    } else {
+        "unknown".into()
+    }
 }
 
 #[tauri::command]
@@ -1443,6 +1749,8 @@ pub fn run() {
                 runtime: Mutex::new(RuntimeStore::default()),
                 runtime_coord: RuntimeCoordinator::spawn(handle.clone()),
                 projects_cache: Mutex::new(ProjectsCache::default()),
+                scan: Mutex::new(None),
+                scan_progress: Mutex::new(machine_scan::ScanProgress::default()),
             });
 
             start_runtime_workers(app.handle());
@@ -1517,6 +1825,11 @@ pub fn run() {
             configure_hook,
             get_wsl_info,
             set_wsl_distro,
+            get_machine_scan_config,
+            set_machine_scan_config,
+            start_machine_scan,
+            cancel_machine_scan,
+            get_machine_scan_state,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
@@ -1798,6 +2111,7 @@ mod tests {
             initialized: false,
             always_on_top: false,
             wsl_distro: None,
+            ..Default::default()
         };
 
         assert_eq!(discover_all(&cfg), vec![project.clone()]);
@@ -1846,6 +2160,7 @@ mod tests {
             initialized: false,
             always_on_top: false,
             wsl_distro: None,
+            ..Default::default()
         };
 
         assert!(is_discovered_project(&cfg, &child));
@@ -1987,10 +2302,13 @@ mod tests {
                 initialized: true,
                 always_on_top: false,
                 wsl_distro: None,
+                ..Default::default()
             }),
             runtime: Mutex::new(RuntimeStore::default()),
             runtime_coord: RuntimeCoordinator::new(),
             projects_cache: Mutex::new(ProjectsCache::default()),
+            scan: Mutex::new(None),
+            scan_progress: Mutex::new(machine_scan::ScanProgress::default()),
         }
     }
 

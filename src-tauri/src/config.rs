@@ -8,11 +8,36 @@ use std::path::PathBuf;
 pub struct AppConfig {
     pub roots: Vec<String>,
     pub dynamic_projects: Vec<String>,
+    /* 全机扫描发现的项目（持久化，重启后无需等待重新扫描）。 */
+    pub discovered_projects: Vec<String>,
     pub initialized: bool,
     pub always_on_top: bool,
     /* WSL 观察模式：设为发行版名（如 "Ubuntu"）后，hook 安装写入 WSL 侧配置、
     hook 事件里的 Linux 项目路径映射为 \\wsl$\<distro>\... 。None = 未启用。 */
     pub wsl_distro: Option<String>,
+    pub machine_scan: MachineScanConfig,
+}
+
+/* 全机扫描偏好：默认开启，可移动盘默认不扫。 */
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct MachineScanConfig {
+    pub enabled: bool,
+    pub include_removable: bool,
+    /* 用户追加的剪枝目录名（匹配目录名，大小写不敏感）。 */
+    pub extra_exclude: Vec<String>,
+    pub cache_ttl_secs: u64,
+}
+
+impl Default for MachineScanConfig {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            include_removable: false,
+            extra_exclude: Vec::new(),
+            cache_ttl_secs: 3600,
+        }
+    }
 }
 
 pub fn app_config_dir() -> PathBuf {
@@ -100,14 +125,24 @@ mod tests {
         let cfg = AppConfig {
             roots: vec!["/a".into(), "~/b".into()],
             dynamic_projects: vec![],
+            discovered_projects: vec!["/d".into()],
             initialized: true,
             always_on_top: true,
             wsl_distro: Some("Ubuntu".into()),
+            machine_scan: MachineScanConfig {
+                enabled: true,
+                include_removable: true,
+                extra_exclude: vec!["vendor".into()],
+                cache_ttl_secs: 60,
+            },
         };
         let s = serde_json::to_string(&cfg).unwrap();
         assert!(s.contains("\"alwaysOnTop\":true"));
         let back: AppConfig = serde_json::from_str(&s).unwrap();
         assert_eq!(back.roots.len(), 2);
+        assert_eq!(back.discovered_projects.len(), 1);
+        assert!(back.machine_scan.include_removable);
+        assert_eq!(back.machine_scan.cache_ttl_secs, 60);
         assert!(back.initialized);
         assert!(back.always_on_top);
         assert_eq!(back.wsl_distro.as_deref(), Some("Ubuntu"));

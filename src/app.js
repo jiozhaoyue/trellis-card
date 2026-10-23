@@ -90,7 +90,12 @@ const state = {
   hookUpdatingAgent: null,
   wslInfo: { supported: false, distros: [], current: null },   // WSL 观察：仅 Windows
   wslLoading: false,
+  /* 全机扫描：配置 + 实时进度（由 machine-scan-progress 事件更新） */
+  machineScan: { enabled: true, includeRemovable: false, extraExclude: [], cacheTtlSecs: 3600, discoveredCount: 0, wslSupported: false },
+  machineScanProgress: { phase: 'idle', targetsTotal: 0, targetsDone: 0, dirsVisited: 0, projectsFound: 0, currentTarget: '', currentPath: '', elapsedMs: 0, message: '' },
+  machineScanLoading: false,
   setupBusy: false,
+  setupScanBusy: false,   // 首次引导全机扫描进行中（决定显示接入选项还是进度面板）
   menuOpen: false,
   themeOpen: false,
   subOpen: null,          // 子任务清单展开的任务 key（内存态）
@@ -368,7 +373,7 @@ const unfinished = (t) => t.status !== 'completed' && t.kind !== 'done';
 function runtimeProjectName(view) {
   if (!view) return null;
   const project = state.projects.find(
-    (item) => item.path === view.project || item.name === view.project,
+    (item) => item.path === view.project || item.name === view.project || item.rawName === view.project,
   );
   return project ? project.name : view.project;
 }
@@ -506,7 +511,7 @@ const ACTION_COPY = {
 };
 function runtimeKeyFromView(view) {
   if (!view || !view.taskId) return null;
-  const project = state.projects.find(p => p.path === view.project || p.name === view.project);
+  const project = state.projects.find(p => p.path === view.project || p.name === view.project || p.rawName === view.project);
   return `${project ? project.name : view.project}::${view.taskId}`;
 }
 function runtimeViewForTask(t) {
@@ -537,6 +542,9 @@ function displayStateForActivity(activity) {
 function projectActivityForTask(t) {
   if (!t) return null;
   const projectPath = t.projectPath || t.project;
+  /* 同名项目消歧后 t.project 是唯一展示名：Hook 可能上报裸目录名，需按 rawName 再比一次 */
+  const projectInfo = state.projects.find((p) => p.name === t.project || p.path === t.projectPath);
+  const rawName = projectInfo ? projectInfo.rawName : null;
   const now = Math.floor(Date.now() / 1000);
   return state.runtimeActivities
     .filter((activity) => {
@@ -544,14 +552,16 @@ function projectActivityForTask(t) {
       if (now - (activity.updatedAt || 0) > 390) return false;
       return activity.project === projectPath
         || activity.project === t.project
-        || projectNameForPath(activity.project) === t.project;
+        || (rawName && activity.project === rawName)
+        || projectNameForPath(activity.project) === t.project
+        || (rawName && projectNameForPath(activity.project) === rawName);
     })
     .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))[0] || null;
 }
 function projectMatchesFilter(project) {
   if (!state.filter) return true;
   const item = state.projects.find(
-    (candidate) => candidate.name === project || candidate.path === project,
+    (candidate) => candidate.name === project || candidate.path === project || candidate.rawName === project,
   );
   return item ? item.name === state.filter : project === state.filter;
 }
@@ -610,7 +620,7 @@ function applyRuntimeSnapshot(snapshot) {
   const focusView = (snapshot && snapshot.focusKey) || (liveTaskFocus && liveTaskFocus[0]) || null;
   if (focusView) {
     const [project, ...id] = String(focusView).split('::');
-    const projectInfo = state.projects.find(p => p.path === project || p.name === project);
+    const projectInfo = state.projects.find(p => p.path === project || p.name === project || p.rawName === project);
     if (projectInfo && id.length) {
       state.runtimeFocusKey = `${projectInfo.name}::${id.join('::')}`;
     } else if (liveTaskFocus && liveTaskFocus[0]) {
@@ -892,6 +902,48 @@ function buildTree(tasks) {
   return { top, kids };
 }
 
+/* 同名项目消歧：全机扫描会带出多个同名项目（不同路径），而
+   tasksByProject / relationsByProject / specsByProject 均以项目名为键，
+   同名会互相覆盖。这里生成唯一展示名，rawName 保留原始名，path 保持不变
+   （list_tasks 等命令仍按 path 调用，不受影响）。 */
+function projectParentSuffix(path, depth) {
+  const parts = String(path || '').replace(/[/\\]+$/, '').split(/[/\\]+/).filter(Boolean);
+  return parts.slice(0, -1).slice(-depth).join('/');
+}
+function disambiguateProjectNames(projects) {
+  if (!Array.isArray(projects) || !projects.length) return projects;
+  for (const p of projects) {
+    if (!p.rawName) p.rawName = p.name;
+    p.name = p.rawName;
+  }
+  const groups = new Map();
+  for (const p of projects) {
+    if (!groups.has(p.rawName)) groups.set(p.rawName, []);
+    groups.get(p.rawName).push(p);
+  }
+  for (const [rawName, group] of groups) {
+    if (group.length < 2) continue;
+    /* 逐级追加父目录（最多 3 段），直到组内展示名唯一 */
+    for (let depth = 1; depth <= 3; depth += 1) {
+      const counts = new Map();
+      for (const p of group) {
+        const suffix = projectParentSuffix(p.path, depth);
+        p.name = suffix ? `${rawName} · ${suffix}` : rawName;
+        counts.set(p.name, (counts.get(p.name) || 0) + 1);
+      }
+      if ([...counts.values()].every((n) => n === 1)) break;
+    }
+    /* 极端情况（前 3 段父目录也相同）：追加序号兜底，保证状态键唯一 */
+    const seen = new Map();
+    for (const p of group) {
+      const n = (seen.get(p.name) || 0) + 1;
+      seen.set(p.name, n);
+      if (n > 1) p.name = `${p.name} #${n}`;
+    }
+  }
+  return projects;
+}
+
 /* ---------- 数据刷新 ----------
    includeRuntime：是否主动拉取 get_runtime_snapshot。事件路径（watcher/hook/task-completed）
    由后端 emit agent-state-changed 推送 runtime，再主动拉会与后端 250ms coordinator 的
@@ -904,7 +956,7 @@ async function refresh(force = false, includeRuntime = true) {
     report('list_projects', e);
     return false;
   }
-  state.projects = (projects || []).sort(byRecentActivity);
+  state.projects = disambiguateProjectNames((projects || []).sort(byRecentActivity));
   let changed = force;
   const seen = new Set();
   for (const p of state.projects) {
@@ -950,7 +1002,11 @@ async function refresh(force = false, includeRuntime = true) {
   for (const n of Object.keys(state.tasksByProject)) {
     if (!seen.has(n)) { delete state.tasksByProject[n]; delete state.relationsByProject[n]; changed = true; }
   }
-  if (state.filter && !state.projects.some(p => p.name === state.filter)) state.filter = null;
+  /* 持久化的 filter 可能还是消歧前的裸项目名：按 rawName 回填为唯一展示名 */
+  if (state.filter) {
+    const hit = state.projects.find(p => p.name === state.filter || p.rawName === state.filter);
+    state.filter = hit ? hit.name : null;
+  }
   /* runtime 数据由后端事件（agent-state-changed / focus-task-changed）或 10s reconcile 推送。
      - force=false（poll 兜底）：不拉，避免每 5s 触发全量 scan；
      - force=true 且 includeRuntime=true（启动/恢复/用户操作）：拉一次完整快照；
@@ -1119,7 +1175,8 @@ function filterOptions() {
     }
     opts.push({
       name: p.name,
-      label: p.name,
+      path: p.path,
+      label: p.source === 'machine' ? `${p.name} · 全机` : p.name,
       count: tasks.length,
       color: KIND_COLOR[best] || '#a6a7ae',
     });
@@ -1149,6 +1206,7 @@ function fillFilterStars(box) {
     b.style.setProperty('--accent', opt.color);
     b.setAttribute('role', 'option');
     b.setAttribute('aria-selected', String(opt.name ? state.filter === opt.name : !state.filter));
+    b.title = opt.path || opt.label;   /* 悬停可见完整路径，用于区分同名项目 */
     b.innerHTML = `<i style="--c:${opt.color}"></i>${esc(opt.label)}${opt.name ? ` ${opt.count}` : ''}`;
     b.onclick = () => {
       applyProjectFilter(opt.name);
@@ -2563,7 +2621,9 @@ function renderRelations(focused) {
     } else {
       for (const g of sharedGroups) {
         const col = REL_SPEC_COLORS[specColorIndex(g.ref)];
-        const refName = g.ref.split('/').pop();
+        /* 同名文件（如多个任务下的 design.md）无法区分：组头显示末两段路径 */
+        const refParts = String(g.ref).split(/[/\\]+/).filter(Boolean);
+        const refName = refParts.slice(-2).join('/') || g.ref;
         /* 文件类型：决策/分析/设计/任务文档/其他，让组头更有信息量 */
         const typeLabel = g.ref.includes('.workflow/.analysis/') ? '决策'
           : g.ref.includes('.workflow/.team/') ? '分析'
@@ -2582,7 +2642,9 @@ function renderRelations(focused) {
       /* 共享规范区（被 ≥2 任务引用的 spec）；组头支持点击预览 spec 的 md 文档 */
       for (const g of sharedSpecGroups) {
         const col = REL_SPEC_COLORS[specColorIndex(g.ref)];
-        const refName = g.ref.split('/').pop();
+        /* 同名规范无法区分：组头显示末两段路径 */
+        const specRefParts = String(g.ref).split(/[/\\]+/).filter(Boolean);
+        const refName = specRefParts.slice(-2).join('/') || g.ref;
         const spec = state.specsByProject[g.members[0].project]?.find(s => s.path === g.ref);
         html += `<div class="rel-board-group" data-spec-preview-group="${esc(g.ref)}">
           <div class="rel-board-group-h rel-board-group-toggle" data-group="${esc(g.ref)}" title="展开/收起">
@@ -3279,6 +3341,215 @@ function renderWslSection(body) {
     body.appendChild(note('未检测到 WSL 发行版（需在 Windows 上运行，且已安装 WSL）。'));
   }
 }
+/* ---------- 全机扫描 ---------- */
+function machineScanPhaseLabel(phase) {
+  return ({
+    idle: '未开始', enumerating: '正在枚举目标', walking: '扫描中',
+    done: '已完成', cancelled: '已取消', failed: '失败',
+  })[phase] || phase || '未开始';
+}
+function machineScanRunning() {
+  const phase = state.machineScanProgress.phase;
+  return phase === 'enumerating' || phase === 'walking';
+}
+function formatElapsed(ms) {
+  const total = Math.max(0, Math.round((ms || 0) / 1000));
+  if (total < 60) return `${total} 秒`;
+  return `${Math.floor(total / 60)} 分 ${total % 60} 秒`;
+}
+async function loadMachineScanConfig() {
+  try {
+    const cfg = await call('get_machine_scan_config');
+    if (cfg) {
+      state.machineScan = {
+        enabled: cfg.enabled !== false,
+        includeRemovable: !!cfg.includeRemovable,
+        extraExclude: Array.isArray(cfg.extraExclude) ? cfg.extraExclude : [],
+        cacheTtlSecs: cfg.cacheTtlSecs || 3600,
+        discoveredCount: cfg.discoveredCount || 0,
+        wslSupported: !!cfg.wslSupported,
+      };
+    }
+    const progress = await call('get_machine_scan_state');
+    if (progress) state.machineScanProgress = progress;
+  } catch (e) {
+    console.error('[invoke:get_machine_scan_config]', e);
+  }
+}
+async function patchMachineScan(patch, okText) {
+  if (state.machineScanLoading) return;
+  state.machineScanLoading = true;
+  if (state.view === 'main') render();
+  try {
+    const cfg = await call('set_machine_scan_config', { patch });
+    if (cfg) {
+      state.machineScan.enabled = cfg.enabled !== false;
+      state.machineScan.includeRemovable = !!cfg.includeRemovable;
+      state.machineScan.extraExclude = cfg.extraExclude || [];
+      state.machineScan.cacheTtlSecs = cfg.cacheTtlSecs || 3600;
+      state.machineScan.discoveredCount = cfg.discoveredCount || 0;
+    }
+    if (okText) toast(okText);
+  } catch (e) {
+    console.error('[invoke:set_machine_scan_config]', e);
+    toast(`扫描设置保存失败：${errMsg(e)}`);
+  } finally {
+    state.machineScanLoading = false;
+    if (state.view === 'main') render();
+  }
+}
+async function startMachineScan() {
+  if (state.machineScanLoading) return;
+  state.machineScanLoading = true;
+  if (state.view === 'main') render();
+  try {
+    const progress = await call('start_machine_scan');
+    if (progress) state.machineScanProgress = progress;
+    toast('已开始全机扫描');
+  } catch (e) {
+    console.error('[invoke:start_machine_scan]', e);
+    toast(`扫描启动失败：${errMsg(e)}`);
+  } finally {
+    state.machineScanLoading = false;
+    if (state.view === 'main') render();
+  }
+}
+async function cancelMachineScan() {
+  if (state.machineScanLoading) return;
+  state.machineScanLoading = true;
+  if (state.view === 'main') render();
+  try {
+    const progress = await call('cancel_machine_scan');
+    if (progress) state.machineScanProgress = progress;
+    toast('已取消扫描');
+  } catch (e) {
+    console.error('[invoke:cancel_machine_scan]', e);
+  } finally {
+    state.machineScanLoading = false;
+    if (state.view === 'main') render();
+  }
+}
+function machineScanProgressHtml() {
+  const p = state.machineScanProgress || {};
+  const phase = p.phase || 'idle';
+  const savedCount = state.machineScan.discoveredCount || 0;
+  /* 未开始但有已保存结果：显示「上次扫描」而非「未开始 · 发现 0」，避免与下方结果行矛盾 */
+  if (phase === 'idle' && savedCount > 0) {
+    return `<div class="adm-info"><div class="adm-name">上次扫描<span class="adm-count">已发现 ${savedCount} 个项目</span></div></div>`;
+  }
+  const stats = [];
+  if (p.targetsTotal) stats.push(`目标 ${p.targetsDone || 0}/${p.targetsTotal}`);
+  if (p.dirsVisited) stats.push(`目录 ${Number(p.dirsVisited).toLocaleString()}`);
+  stats.push(`发现 ${p.projectsFound || 0}`);
+  if (p.elapsedMs) stats.push(formatElapsed(p.elapsedMs));
+  const path = p.currentPath
+    ? `<div class="adm-path" title="${esc(p.currentPath)}">${esc(p.currentPath)}</div>`
+    : '';
+  return `<div class="adm-info"><div class="adm-name">${esc(machineScanPhaseLabel(phase))}<span class="adm-count">${esc(stats.join(' · '))}</span></div>${path}</div>`;
+}
+/* 进度事件高频（最多 10 次/秒），只改这一行，避免整块设置面板重绘。 */
+function updateMachineScanProgressDom() {
+  const row = document.getElementById('machineScanProgressRow');
+  if (row) row.innerHTML = machineScanProgressHtml();
+}
+/* 首次引导扫描面板：仅在可见时刷新文本，避免对常驻 DOM 做无效写入。 */
+function updateSetupScanDom() {
+  const box = $('setupScan');
+  if (!box || box.hidden || state.view !== 'setup') return;
+  const p = state.machineScanProgress || {};
+  const phaseEl = $('setupScanPhase');
+  if (phaseEl) phaseEl.textContent = machineScanPhaseLabel(p.phase);
+  const pathEl = $('setupScanPath');
+  if (pathEl) pathEl.textContent = p.currentPath || '正在枚举磁盘与 WSL…';
+  const statsEl = $('setupScanStats');
+  if (statsEl) {
+    const stats = [];
+    if (p.targetsTotal) stats.push(`目标 ${p.targetsDone || 0}/${p.targetsTotal}`);
+    stats.push(`目录 ${Number(p.dirsVisited || 0).toLocaleString()}`);
+    stats.push(`发现 ${p.projectsFound || 0} 个项目`);
+    if (p.elapsedMs) stats.push(formatElapsed(p.elapsedMs));
+    statsEl.textContent = stats.join(' · ');
+  }
+  const cancelBtn = $('btnSetupScanCancel');
+  if (cancelBtn) cancelBtn.disabled = !machineScanRunning();
+}
+function scanToggleRow(label, desc, on, onToggle) {
+  const row = document.createElement('div');
+  row.className = 'adm-row';
+  row.innerHTML = `<div class="adm-info"><div class="adm-name">${esc(label)}</div><div class="adm-path">${esc(desc)}</div></div>`;
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'mini';
+  btn.classList.toggle('on', !!on);
+  btn.textContent = on ? '已开启' : '已关闭';
+  btn.disabled = state.machineScanLoading;
+  btn.onclick = onToggle;
+  row.appendChild(btn);
+  return row;
+}
+function renderMachineScanSection(body) {
+  body.appendChild(secTitle('全机扫描'));
+  const guide = document.createElement('div');
+  guide.className = 'hook-guide';
+  const scope = state.machineScan.wslSupported ? '全部固定磁盘与 WSL 发行版' : '全部本地磁盘';
+  guide.innerHTML = `<strong>发现本机所有 .trellis</strong><span>只读遍历${esc(scope)}，不修改任何项目。结果会持久化，重启后无需重扫。</span>`;
+  body.appendChild(guide);
+
+  body.appendChild(scanToggleRow(
+    '启用全机扫描',
+    '关闭后仅观察已添加的根目录',
+    state.machineScan.enabled,
+    () => patchMachineScan({ enabled: !state.machineScan.enabled }),
+  ));
+  body.appendChild(scanToggleRow(
+    '包含可移动磁盘',
+    'U 盘 / 移动硬盘，扫描较慢',
+    state.machineScan.includeRemovable,
+    () => patchMachineScan({ includeRemovable: !state.machineScan.includeRemovable }),
+  ));
+
+  const excludeRow = document.createElement('div');
+  excludeRow.className = 'adm-row';
+  excludeRow.innerHTML = `<div class="adm-info"><div class="adm-name">追加排除目录</div><div class="adm-path">逗号分隔，按目录名匹配</div></div>`;
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.className = 'mini-input';
+  input.placeholder = 'vendor, tmp';
+  input.value = (state.machineScan.extraExclude || []).join(', ');
+  input.disabled = state.machineScanLoading;
+  input.onkeydown = (e) => { if (e.key === 'Enter') input.blur(); };
+  input.onblur = () => {
+    const next = input.value.split(',').map((s) => s.trim()).filter(Boolean);
+    const current = (state.machineScan.extraExclude || []).join(',');
+    if (next.join(',') !== current) patchMachineScan({ extraExclude: next }, '排除目录已保存');
+  };
+  excludeRow.appendChild(input);
+  body.appendChild(excludeRow);
+
+  const progressRow = document.createElement('div');
+  progressRow.className = 'adm-row';
+  progressRow.id = 'machineScanProgressRow';
+  progressRow.innerHTML = machineScanProgressHtml();
+  body.appendChild(progressRow);
+
+  const actions = document.createElement('div');
+  actions.className = 'hook-actions';
+  const running = machineScanRunning();
+  const actionBtn = document.createElement('button');
+  actionBtn.type = 'button';
+  actionBtn.className = running ? 'mini danger-mini' : 'mini block';
+  actionBtn.disabled = state.machineScanLoading || !state.machineScan.enabled;
+  actionBtn.textContent = running ? '取消扫描' : (state.machineScan.discoveredCount ? '重新扫描' : '开始扫描');
+  actionBtn.onclick = running ? cancelMachineScan : startMachineScan;
+  actions.appendChild(actionBtn);
+  body.appendChild(actions);
+
+  body.appendChild(note(
+    state.machineScan.discoveredCount
+      ? `已保存 ${state.machineScan.discoveredCount} 个项目的扫描结果`
+      : '尚未扫描；首次全盘扫描可能需要几分钟',
+  ));
+}
 function renderHookSection(body) {
   body.appendChild(secTitle('Agent 接入'));
 
@@ -3389,6 +3660,7 @@ function renderAdmin() {
   const body = $('adminBody');
   body.innerHTML = '';
 
+  renderMachineScanSection(body);
   renderWslSection(body);
   renderHookSection(body);
 
@@ -3419,10 +3691,11 @@ function renderAdmin() {
   for (const p of state.projects) {
     const row = document.createElement('div');
     row.className = 'adm-row';
+    const sourceLabel = p.source === 'machine' ? '全机' : p.source === 'hook' ? 'Hook' : '根目录';
     row.innerHTML = `
       <div class="adm-info">
-        <div class="adm-name">${esc(p.name)}<span class="adm-count">${p.taskCount ?? 0} 任务</span></div>
-        <div class="adm-path">${esc(projectNameForPath(p.path) || p.path)}</div>
+        <div class="adm-name">${esc(p.name)}<span class="adm-count">${sourceLabel} · ${p.taskCount ?? 0} 任务</span></div>
+        <div class="adm-path" title="${esc(p.path)}">${esc(p.path)}</div>
       </div>`;
     body.appendChild(row);
   }
@@ -3617,7 +3890,12 @@ function renderSetup() {
   state.view = 'setup';
   $('setup').hidden = false;
   $('mainView').hidden = true;
-  for (const id of ['btnScanExisting', 'btnStartEmpty']) {
+  /* 全机扫描进行中：用进度面板替换接入选项，避免点完按钮后页面「像卡死」 */
+  const options = document.querySelector('#setup .setup-options');
+  if (options) options.hidden = !!state.setupScanBusy;
+  const scan = $('setupScan');
+  if (scan) scan.hidden = !state.setupScanBusy;
+  for (const id of ['btnScanExisting', 'btnScanAll', 'btnStartEmpty']) {
     const button = $(id);
     if (button) button.disabled = state.setupBusy;
   }
@@ -3636,6 +3914,62 @@ async function startWithoutProject() {
       state.setupBusy = false;
       renderSetup();
     }
+  }
+}
+/* 首次启动直接全机扫描：三种结局分别处理——
+   done → 完成引导并进入主界面；cancelled → 回到引导选项；failed/异常/超时 → 提示后回到引导。
+   扫描期间显示进度面板，用户可随时取消，不再是静默轮询。 */
+async function startWithMachineScan() {
+  if (state.setupBusy) return;
+  state.setupBusy = true;
+  state.setupScanBusy = true;
+  state.machineScanProgress = {
+    phase: 'enumerating', targetsTotal: 0, targetsDone: 0, dirsVisited: 0,
+    projectsFound: 0, currentTarget: '', currentPath: '', elapsedMs: 0, message: '',
+  };
+  renderSetup();
+  updateSetupScanDom();
+  const cancelBtn = $('btnSetupScanCancel');
+  if (cancelBtn) {
+    /* 取消只发命令；回到引导由下面的 cancelled 分支统一处理 */
+    cancelBtn.onclick = () => {
+      if (cancelBtn.disabled) return;
+      cancelBtn.disabled = true;
+      cancelMachineScan();
+    };
+  }
+  let phase = null;
+  try {
+    /* 直接调用命令（而非 startMachineScan）：失败需要抛出，才能回到引导选项 */
+    const started = await call('start_machine_scan');
+    if (started) state.machineScanProgress = started;
+    updateSetupScanDom();
+    const deadline = Date.now() + 10 * 60 * 1000;
+    while (Date.now() < deadline) {
+      const progress = await call('get_machine_scan_state');
+      if (progress) state.machineScanProgress = progress;
+      updateSetupScanDom();
+      phase = progress && progress.phase;
+      if (phase === 'done' || phase === 'cancelled' || phase === 'failed') break;
+      await new Promise((resolve) => setTimeout(resolve, 600));
+    }
+    if (phase === 'done') {
+      await call('complete_setup');
+      await loadMachineScanConfig();
+      await enterMain();
+    } else if (phase === 'cancelled') {
+      /* 已取消：保留引导页，用户可重新选择接入方式 */
+    } else {
+      /* failed 或 10 分钟兜底超时：不进入主界面 */
+      toast(phase === 'failed' ? '全机扫描失败，请稍后重试' : '全机扫描超时，请稍后重试');
+    }
+  } catch (e) {
+    report('start_machine_scan', e);
+    toast(`全机扫描失败：${errMsg(e)}`);
+  } finally {
+    state.setupScanBusy = false;
+    state.setupBusy = false;
+    if (state.view === 'setup') renderSetup();
   }
 }
 async function enterMain({ openHookSetup = false } = {}) {
@@ -3800,6 +4134,29 @@ function bindWatch() {
   /* watcher 一次变更同时发 tasks-changed + runtime-reconciliation-needed，二者都触发
      全量刷新。统一经 RefreshCoordinator 合并数据意图（urgent 取或、project 冲突取空），
      避免双重 refresh/render，同时不丢 hook 的 reveal/urgent 语义。 */
+  /* 全机扫描：进度事件最多 10 次/秒，只改进度行，不整块重绘设置面板。 */
+  window.__TAURI__.event.listen('machine-scan-progress', (event) => {
+    if (event && event.payload) {
+      state.machineScanProgress = event.payload;
+      updateMachineScanProgressDom();
+      updateSetupScanDom();
+    }
+  });
+  window.__TAURI__.event.listen('machine-scan-done', (event) => {
+    const payload = (event && event.payload) || {};
+    const projects = Array.isArray(payload.projects) ? payload.projects : [];
+    state.machineScanProgress.phase = payload.cancelled ? 'cancelled' : 'done';
+    if (projects.length) state.machineScanProgress.projectsFound = projects.length;
+    updateMachineScanProgressDom();
+    updateSetupScanDom();
+    if (payload.cancelled) {
+      loadMachineScanConfig().then(() => { if (state.adminOpen) renderAdmin(); });
+      return;
+    }
+    toast(`全机扫描完成：${projects.length} 个项目`);
+    requestRefresh({ urgent: false });
+    loadMachineScanConfig().then(() => { if (state.adminOpen) renderAdmin(); });
+  });
   window.__TAURI__.event.listen('tasks-changed', () => {
     requestRefresh({ urgent: false });
   });
@@ -3831,7 +4188,7 @@ function bindWatch() {
     const key = event && event.payload;
     if (typeof key === 'string') {
       const [project, ...id] = key.split('::');
-      const projectInfo = state.projects.find(p => p.path === project || p.name === project);
+      const projectInfo = state.projects.find(p => p.path === project || p.name === project || p.rawName === project);
       const nextRuntimeFocusKey = projectInfo ? `${projectInfo.name}::${id.join('::')}` : key;
       state.runtimeFocusKey = nextRuntimeFocusKey;
       const currentRuntimeView = state.focusKey ? state.runtimeByTask.get(state.focusKey) : null;
@@ -4018,6 +4375,7 @@ function bindUI() {
   document.body.classList.toggle('occluded', document.hidden);
   renderThemePicker();
   $('btnScanExisting').onclick = () => addRootFlow(true);
+  $('btnScanAll').onclick = () => startWithMachineScan();
   $('btnStartEmpty').onclick = () => startWithoutProject();
   $('btnRefresh').onclick = () => { toggleMenu(false); manualRefresh(); };
   $('btnTree').onclick = () => { if (state.menuOpen) toggleMenu(false); toggleTree(); };
@@ -4296,6 +4654,9 @@ async function boot() {
   }
   /* WSL 观察：仅 Windows 拉发行版列表。macOS / Linux 不出现该设置段。 */
   loadWslInfo();
+  loadMachineScanConfig().then(() => {
+    if (state.adminOpen) renderAdmin();
+  });
   /* 事件订阅在首屏 refresh 前注册：消除「首屏 render 完成 → 订阅就绪」之间的
      丢事件窗口期。bindWatch 只注册 listen，不依赖 refresh 结果或 main DOM。 */
   bindWatch();

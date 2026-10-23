@@ -32,11 +32,23 @@
           <span class="setup-option-copy"><strong>扫描已有项目</strong><small>选择一个根目录，自动发现其中的 Trellis 项目。</small></span>
           <svg class="lucide setup-option-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="icons.svg#i-chevron-right"/></svg>
         </button>
+        <button type="button" class="setup-option" id="btnScanAll">
+          <span class="setup-option-icon" aria-hidden="true"><svg class="lucide" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="icons.svg#i-activity"/></svg></span>
+          <span class="setup-option-copy"><strong>全机扫描</strong><small>自动扫描本机全部磁盘与 WSL，发现所有 Trellis 项目。</small></span>
+          <svg class="lucide setup-option-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="icons.svg#i-chevron-right"/></svg>
+        </button>
         <button type="button" class="setup-option" id="btnStartEmpty">
           <span class="setup-option-icon" aria-hidden="true"><svg class="lucide" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="icons.svg#i-activity"/></svg></span>
           <span class="setup-option-copy"><strong>从零开始</strong><small>先进入卡片；安装 Hook 后，Agent 运行 Trellis 项目时会自动导入。</small></span>
           <svg class="lucide setup-option-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="icons.svg#i-chevron-right"/></svg>
         </button>
+      </div>
+      <!-- 首次引导全机扫描：扫描期间替换接入选项，实时显示进度并可取消 -->
+      <div class="setup-scan" id="setupScan" hidden>
+        <div class="setup-scan-head"><span class="orb" aria-hidden="true"></span><strong id="setupScanPhase">正在扫描本机项目…</strong></div>
+        <div class="setup-scan-path" id="setupScanPath">正在枚举磁盘与 WSL…</div>
+        <div class="setup-scan-stats" id="setupScanStats">—</div>
+        <button type="button" class="mini block" id="btnSetupScanCancel">取消扫描</button>
       </div>
       <p class="setup-note">Hook 在设置中安装，一次接入即可观察多个项目。</p>
     </div>
@@ -190,7 +202,7 @@
 
       <!-- 任务关联 sheet（共享 spec 聚类 + 属性泳道 + 父子标记） -->
       <div class="sheet list" id="relations" aria-hidden="true">
-        <div class="list-h" data-tauri-drag-region title="拖动移动窗口">
+        <div class="list-h" data-tauri-drag-region>
           <span>任务关联</span>
           <span class="sheet-h-right">
             <span id="relationsCount">0</span>

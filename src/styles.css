@@ -42,10 +42,15 @@ body{
 /* 噪点颗粒与暗角已随透明舞台移除（保留选择器占位，避免误加回全窗底色） */
 .world::after,.world::before{content:none}
 .main-view{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;gap:7px;width:100%}
+/* 窗口可拉伸：宽窗口下卡片限宽居中，避免正文被拉成超长行（关联画布/胶囊不受影响） */
+@media (min-width:720px){
+  body:not(.rel-canvas):not([data-mode="capsule"]) .main-view{max-width:760px;width:100%;margin:0 auto;align-self:center}
+}
 
 /* ---------- 项目筛选 stars（Tree 顶栏 / Project chip popover） ---------- */
 .stars,.sheet-filters{display:flex;gap:5px;flex-wrap:wrap;width:100%;flex-shrink:0}
-.sheet-filters{padding:4px 10px 8px}
+/* 项目多时筛选芯片会撑满整个 sheet：限制为约 4 行并独立滚动，剩余高度留给任务树 */
+.sheet-filters{padding:4px 10px 8px;max-height:26vh;overflow-y:auto;overscroll-behavior:contain}
 .star{
   border:1px solid var(--line2);background:color-mix(in srgb, var(--chalk) 2.5%, transparent);color:var(--mist);
   font-family:var(--mono);font-size:9.5px;font-weight:600;padding:4px 10px;border-radius:999px;
@@ -174,7 +179,13 @@ body{
   position:absolute;left:12px;bottom:8px;z-index:2;
   font-family:var(--mono);font-size:8px;color:var(--dim);opacity:.85;
   pointer-events:none;max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  /* 详情页正文可能滚到状态文字下方：加一层从左到右渐隐的底衬保证可读 */
+  padding:1px 10px 1px 0;
+  background:linear-gradient(90deg,color-mix(in srgb,var(--ink) 86%,transparent) 0%,color-mix(in srgb,var(--ink) 55%,transparent) 70%,transparent 100%);
+  border-radius:0 6px 6px 0;
 }
+/* 详情页正文自滚动，底部状态文字会与文档末行重叠：翻面时视觉隐藏（保留读屏） */
+.card.flipped>.card-status{opacity:0}
 
 
 /* ---------- 胶囊模式：固定 360×136 分区面板 ---------- */
@@ -821,7 +832,7 @@ body.fit .sheet.settings #adminBody{overflow:auto;flex:1 1 auto;min-height:0}
 .archived-toggle input:focus-visible{outline:1px solid var(--accent,var(--amber));outline-offset:1px}
 
 /* ---------- 层级树 ---------- */
-.tree{list-style:none;margin:0;padding:2px 8px 4px;overflow:auto;min-height:0}
+.tree{list-style:none;margin:0;padding:2px 8px 4px;overflow:auto;min-height:0;flex:1 1 auto}
 .tree::-webkit-scrollbar,#adminBody::-webkit-scrollbar{width:7px}
 .tree::-webkit-scrollbar-thumb,#adminBody::-webkit-scrollbar-thumb{background:color-mix(in srgb, var(--chalk) 10%, transparent);border-radius:8px}
 .tree-empty{padding:16px 12px;font-size:12px;color:var(--dim);text-align:center}
@@ -1386,6 +1397,11 @@ body.rel-canvas .rel-graph{
 /* WSL 观察模式的发行版选择器：select 而非按钮语义，保持主题一致的边框/配色 */
 select.mini.wsl-select{max-width:150px;cursor:pointer;appearance:auto;-webkit-appearance:auto;font-weight:600;padding:4px 6px}
 select.mini.wsl-select:disabled{opacity:.48;cursor:wait}
+/* 全机扫描：排除目录输入框（与 mini 按钮同尺寸） */
+input.mini-input{max-width:150px;min-width:0;background:transparent;border:1px solid var(--line);border-radius:8px;color:var(--chalk);font-family:var(--font);font-size:10.5px;padding:4px 7px;outline:none}
+input.mini-input::placeholder{color:var(--dim)}
+input.mini-input:focus{border-color:color-mix(in srgb,var(--amber) 50%,var(--line))}
+input.mini-input:disabled{opacity:.48}
 
 /* ---------- 按钮 / 工具条 / 状态行（钉在底部） ---------- */
 .btn{border:1px solid var(--line2);background:color-mix(in srgb, var(--chalk) 6%, transparent);color:var(--chalk);font-family:var(--font);font-size:12px;font-weight:700;padding:8px 12px;border-radius:11px;cursor:pointer;transition:.15s}
@@ -1425,6 +1441,12 @@ select.mini.wsl-select:disabled{opacity:.48;cursor:wait}
 .setup-option-arrow{color:var(--dim);transition:transform .18s,color .18s}
 .setup-option:hover .setup-option-arrow{color:var(--amber);transform:translateX(2px)}
 .setup-note{margin:14px 2px 0;font-size:10px;line-height:1.5;color:var(--dim)}
+/* 首次引导全机扫描：扫描期间替换接入选项，持续显示阶段/路径/统计，避免「点完像卡死」 */
+.setup-scan{margin-top:12px;padding:12px;border:1px solid var(--line2);border-radius:12px;background:color-mix(in srgb, var(--chalk) 4%, transparent);text-align:left}
+.setup-scan-head{display:flex;align-items:center;gap:8px;font-size:12px}
+.setup-scan-head .orb{width:7px;height:7px;border-radius:50%;flex:0 0 auto;background:var(--amber);box-shadow:0 0 8px var(--amber);animation:observeBeat var(--pulse-slow) ease-in-out infinite}
+.setup-scan-path{font-family:var(--mono);font-size:10px;color:var(--dim);margin:6px 0;word-break:break-all}
+.setup-scan-stats{font-family:var(--mono);font-size:10px;color:var(--mist);margin-bottom:10px}
 
 /* ---------- Toast ---------- */
 .toast{position:fixed;left:0;right:0;bottom:56px;margin:0 auto;width:max-content;max-width:320px;box-sizing:border-box;transform:translateY(20px);background:var(--theme-pop-bg, rgba(20,23,33,.92));backdrop-filter:blur(10px);color:var(--chalk);border:1px solid var(--line2);padding:9px 14px;border-radius:12px;font-size:12px;font-weight:600;opacity:0;pointer-events:none;transition:.22s var(--ease);box-shadow:0 12px 32px rgba(0,0,0,.45);z-index:50;text-align:center}
@@ -1522,6 +1544,8 @@ body.occluded *::after{animation-play-state:paused !important}
 /* ---------- 卡片背面：任务详情 ---------- */
 .face.back{display:flex;flex-direction:column;padding:36px 15px 0 14px;background:linear-gradient(180deg,rgba(255,255,255,.02),transparent 30%)}
 .b-pane{display:flex;flex-direction:column;flex:1;min-height:0;gap:8px}
+/* 用户把窗口拉宽时限制正文行宽，避免详情页超长行难以阅读 */
+.face.back .doc{max-width:820px;width:100%;margin:0 auto}
 .b-pane .arts-mini{flex-shrink:0;padding-bottom:8px;border-bottom:1px dashed var(--line2)}
 .runtime-evidence{padding:10px 11px;border:1px solid var(--line);border-radius:10px;background:color-mix(in srgb, var(--chalk) 2.5%, transparent)}
 .b-label{font-family:var(--mono);font-size:8px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:var(--dim)}
@@ -1623,11 +1647,14 @@ body.occluded *::after{animation-play-state:paused !important}
 .doc th{background:color-mix(in srgb,var(--chalk) 5%,transparent);color:var(--mist);font-weight:650;font-family:var(--mono);font-size:9.5px;letter-spacing:.03em}
 .doc tbody tr:nth-child(even){background:color-mix(in srgb,var(--chalk) 3%,transparent)}
 .doc tbody tr:hover{background:color-mix(in srgb,var(--accent) 5%,transparent)}
-/* 任务清单 checkbox（marked 输出 readonly input） */
+/* 任务清单 checkbox（marked 输出 readonly input）
+   注意：li 不能设为 flex —— 文本节点与行内 code 会各自成为 flex item，
+   中文会被拆成单字、代码块错位；用相对定位把复选框浮在左侧即可。 */
 .doc ul:has(input[type="checkbox"]){list-style:none;padding-left:4px}
-.doc ul:has(input[type="checkbox"]) li{display:flex;align-items:flex-start;gap:7px}
+.doc ul:has(input[type="checkbox"]) li{position:relative;padding-left:20px}
 .doc input[type="checkbox"]{
-  flex-shrink:0;width:12px;height:12px;margin:2.5px 0 0;
+  position:absolute;left:0;top:.35em;
+  width:12px;height:12px;margin:0;
   accent-color:var(--mint);pointer-events:none
 }
 /* 删除线 */
@@ -1676,3 +1703,10 @@ body.occluded *::after{animation-play-state:paused !important}
 .sel-mark{display:inline-flex;vertical-align:-1px;color:var(--chalk);margin-right:3px}
 .node .row{position:relative}
 .node .row[aria-selected="true"]{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 45%,transparent)}
+
+/* ---------- 暗色滚动条：WebView2 默认浅色滚动条在暗色主题下很突兀 ---------- */
+::-webkit-scrollbar{width:8px;height:8px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--chalk) 14%,transparent);border-radius:8px}
+::-webkit-scrollbar-thumb:hover{background:color-mix(in srgb,var(--chalk) 26%,transparent)}
+::-webkit-scrollbar-corner{background:transparent}
