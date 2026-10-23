@@ -36,15 +36,15 @@ const isThemeId = (theme) => THEME_IDS.includes(theme);
 const themeLabel = (theme) => (THEME_BY_ID.get(theme) || THEME_BY_ID.get('specimen')).label;
 
 /* ---------- 常量 ---------- */
-const LANES = ['规划', '动手', '收束', '完结'];
+const LANES = ['规划', '实现', '验证', '交付'];
 const KIND_COLOR = { plan: '#8b7cf6', work: '#f0a35e', wrap: '#ff8f5a', done: '#45c4a0', halt: '#f07178' };
 const HOOK_AGENTS = Object.freeze([
-  { id: 'codex', label: 'Codex', description: '采集 Codex 会话中的任务和工具活动', configPath: '~/.codex/hooks.json' },
-  { id: 'claude', label: 'Claude Code', description: '采集 Claude Code 会话中的任务和工具活动', configPath: '~/.claude/settings.json' },
-  { id: 'cursor', label: 'Cursor', description: '采集 Cursor 会话中的任务和工具活动', configPath: '~/.cursor/hooks.json' },
-  { id: 'pi', label: 'Pi', description: '采集 Pi 会话中的任务和工具活动', configPath: '~/.pi/agent/extensions/trellis-card.ts' },
-  { id: 'opencode', label: 'OpenCode', description: '采集 OpenCode 会话中的任务和工具活动', configPath: '~/.config/opencode/plugins/trellis-card.js' },
-  { id: 'dsh', label: 'DeepSeek Harness', description: '采集 DeepSeek Harness 会话中的任务和工具活动', configPath: '~/.config/trellis-card/agents/dsh-trellis-bridge' },
+  { id: 'codex', label: 'Codex', configPath: '~/.codex/hooks.json' },
+  { id: 'claude', label: 'Claude Code', configPath: '~/.claude/settings.json' },
+  { id: 'cursor', label: 'Cursor', configPath: '~/.cursor/hooks.json' },
+  { id: 'pi', label: 'Pi', configPath: '~/.pi/agent/extensions/trellis-card.ts' },
+  { id: 'opencode', label: 'OpenCode', configPath: '~/.config/opencode/plugins/trellis-card.js' },
+  { id: 'dsh', label: 'DeepSeek Harness', configPath: '~/.config/trellis-card/agents/dsh-trellis-bridge' },
 ]);
 /* star 色点取项目内「最紧急」kind：卡住 > 收束 > 动手 > 规划 */
 const KIND_URGENCY = { halt: 0, wrap: 1, work: 2, plan: 3, done: 4 };
@@ -160,7 +160,7 @@ function runtimeStateIcon(displayState) {
   }
 }
 function focusLockHtml(manual) {
-  return `${icon(manual ? 'unlock' : 'lock', 12)}<span>${manual ? '解除锁定' : '锁定当前任务'}</span>`;
+  return `${icon(manual ? 'unlock' : 'lock', 12)}<span>${manual ? '解锁' : '锁定'}</span>`;
 }
 function runtimeActivityHtml(text) {
   return `<span class="activity-prefix" aria-hidden="true">${icon('arrow-right', 9)}</span>${esc(text)}`;
@@ -500,14 +500,14 @@ function isNewSinceAutoFollowChanged(view) {
   return (view.lastChangedAt || 0) * 1000 >= state.autoFollowChangedAt;
 }
 const DISPLAY_COPY = {
-  planning: '规划中', working: '正在实现', waiting_permission: '等待授权',
-  waiting_question: '等待你的回答', reviewing: '首轮检查', turn_done: '本轮已完成',
-  blocked: '已阻塞', failed: '执行失败', stale: '会话已过期', completed: '已完成', idle: '空闲',
+  planning: '规划中', working: '实现中', waiting_permission: '待授权',
+  waiting_question: '待回答', reviewing: '检查中', turn_done: '本轮完成',
+  blocked: '已阻塞', failed: '已失败', stale: '已过期', completed: '已完成', idle: '空闲',
 };
 const ACTION_COPY = {
   create: '创建任务', brainstorm: '头脑风暴', research: '调研', prd: '整理 PRD',
-  context: '补充上下文', activate: '激活任务', implement: '实现', check: '检查',
-  rollback: '回滚', break_loop: '打破循环', update_spec: '更新规范', archive: '归档',
+  context: '上下文', activate: '激活任务', implement: '实现', check: '检查',
+  rollback: '回滚', break_loop: '根因分析', update_spec: '更新规范', archive: '归档',
 };
 function runtimeKeyFromView(view) {
   if (!view || !view.taskId) return null;
@@ -1165,7 +1165,7 @@ function filterOptions() {
   for (const p of state.projects) {
     allCount += (state.tasksByProject[p.name]?.tasks || []).filter(unfinished).length;
   }
-  const opts = [{ name: null, label: '全部', count: allCount, color: '#a6a7ae' }];
+  const opts = [{ name: null, label: '全部项目', count: allCount, color: '#a6a7ae' }];
   for (const p of state.projects) {
     const tasks = (state.tasksByProject[p.name]?.tasks || []).filter(unfinished);
     if (!tasks.length && state.filter !== p.name) continue;
@@ -1274,7 +1274,7 @@ function renderPost(t) {
   const fill = document.createElement('div');
   fill.className = 'post-fill';
   post.appendChild(fill);
-  const laneHints = ['需求评审与上下文准备', '开发实现与工具调用', '自测、回归与问题收口', '完成、归档与交付'];
+  const laneHints = ['需求与上下文', '编码与工具调用', '自测与回归', '归档与收尾'];
   LANES.forEach((lab, i) => {
     const r = document.createElement('div');
     let cls = 'rung';
@@ -1330,18 +1330,18 @@ function stageHtml(t, rt) {
      剩余空间由 stage-fill 弹性吸收到 intervene 之后，避免中部空白。 */
   let midHtml = '';
   if (t.excerpt) {
-    midHtml = fill(`<div class="quote-label">PRD · 摘要</div><blockquote class="excerpt">${esc(t.excerpt)}</blockquote>${interventionHtml}`);
+    midHtml = fill(`<div class="quote-label">PRD</div><blockquote class="excerpt">${esc(t.excerpt)}</blockquote>${interventionHtml}`);
   } else if (t.description) {
-    midHtml = fill(`<div class="quote-label">任务描述</div><p class="desc">${esc(t.description)}</p>${interventionHtml}`);
+    midHtml = fill(`<div class="quote-label">描述</div><p class="desc">${esc(t.description)}</p>${interventionHtml}`);
   } else if (subs.length) {
     const rows = subs.slice(0, 3).map((s) => {
       const done = s.status === 'completed';
       return `<li class="${done ? 'done' : ''}"><i></i><span>${esc(s.name)}</span></li>`;
     }).join('');
-    const more = subs.length > 3 ? `<div class="subprev-more">还有 ${subs.length - 3} 条，见下方清单</div>` : '';
+    const more = subs.length > 3 ? `<div class="subprev-more">还有 ${subs.length - 3} 条</div>` : '';
     midHtml = fill(`<div class="quote-label">子任务</div><ul class="subprev">${rows}</ul>${more}`);
   } else {
-    midHtml = fill('<p class="desc" style="color:var(--dim)">这个任务还没有留下更多细节。</p>');
+    midHtml = fill('<p class="desc" style="color:var(--dim)">无详情</p>');
   }
   /* 底部：子任务分段条 */
   if (subs.length) {
@@ -1358,14 +1358,14 @@ function stageHtml(t, rt) {
     const nextIdx = curIdx >= 0 ? subs.findIndex((s, i) => i > curIdx && s.status !== 'completed') : -1;
     const nextHtml = nextIdx >= 0
       ? `<div class="nextline">下一个 → ${esc(subs[nextIdx].name)}</div>`
-      : (curIdx >= 0 ? '<div class="nextline done-all">这是最后一步，做完就收束</div>' : '');
+      : (curIdx >= 0 ? '<div class="nextline done-all">最后一步</div>' : '');
     const open = state.subOpen === keyOf(t);
     const items = subs.map((s, i) => {
       const cls = s.status === 'completed' ? 'done' : (i === curIdx ? 'cur' : '');
       return `<li class="${cls}"><i></i><span>${esc(s.name)}</span></li>`;
     }).join('');
     return midHtml + `
-      <div class="subs${open ? ' open' : ''}" id="subsBox" tabindex="0" title="点击展开子任务清单">
+      <div class="subs${open ? ' open' : ''}" id="subsBox" tabindex="0" title="子任务清单">
         <div class="segs">${segs}</div>
         <div class="sub-caption"><span>${subCaption}</span><span class="hint">${open ? '收起' : '清单'}</span></div>
         <div class="subline">
@@ -1388,9 +1388,9 @@ function artsMini(t) {
   const cnt = (label, n) =>
     `<span class="${n > 0 ? 'am-ok' : 'am-zero'}">${label} <b>${n}</b></span>`;
   return `<div class="arts-mini">
-    ${flag('PRD', !!a.prd)}${flag('DESIGN', !!a.design)}${flag('IMPL', !!a.implement)}
+    ${flag('PRD', !!a.prd)}${flag('设计', !!a.design)}${flag('实现', !!a.implement)}
     <span class="am-sep"></span>
-    ${cnt('调研', a.researchCount || 0)}${cnt('注入', a.implEntries || 0)}${cnt('检查', a.checkEntries || 0)}${cnt('报告', a.reportCount || 0)}
+    ${cnt('调研', a.researchCount || 0)}${cnt('上下文', a.implEntries || 0)}${cnt('检查', a.checkEntries || 0)}${cnt('报告', a.reportCount || 0)}
   </div>`;
 }
 /* 活跃会话徽章：多平台并列（取最新 lastSeenAt） */
@@ -1501,7 +1501,7 @@ function renderProjectActivityCard(activity) {
         </div>
       </div>
       <div class="runtime-row">
-        <span class="runtime-phase">项目级 · 未绑定 Trellis task</span>
+        <span class="runtime-phase">项目级 · 未绑定任务</span>
         <span class="runtime-progress">实时</span>
       </div>
       <div class="meta rule"><span class="chip br">${esc(project)}</span></div>
@@ -1541,8 +1541,8 @@ function renderCard(t, projectActivity) {
     grid.classList.add('center');
     renderPost(null);
     main.innerHTML = waitingForHook
-      ? `<div class="idle"><div class="w">等待项目接入</div><p>当前还没有项目<br/>打开设置安装 Hook，Agent 运行 Trellis 项目时会自动出现在这里</p></div>`
-      : `<div class="idle"><div class="w">没有找到项目</div><p>当前根目录里没有 Trellis 项目<br/>打开设置调整扫描范围</p></div>`;
+      ? `<div class="idle"><div class="w">没有项目</div><p>在设置中安装 Hook 或全机扫描</p></div>`
+      : `<div class="idle"><div class="w">没有项目</div><p>调整扫描范围或添加根目录</p></div>`;
   } else if (t) {
     /* 任务候选优先于项目级会话：blocked/failed/waiting 等即使无 agent 也必须显示任务卡 */
     grid.classList.remove('center');
@@ -1579,7 +1579,7 @@ function renderCard(t, projectActivity) {
     const subLabel = (t.subtasks || []).length ? ` · 子任务 ${doneN}/${t.subtasks.length}` : '';
     const taskProgress = Math.round((t.progress || 0) * 100);
     const frontRefined = document.body.dataset.layout === 'front-refined';
-    const progressLabel = frontRefined ? `开发 ${taskProgress}%` : `${taskProgress}%${esc(subLabel)}`;
+    const progressLabel = frontRefined ? `进度 ${taskProgress}%` : `${taskProgress}%${esc(subLabel)}`;
     const priorityClass = t.priority ? ` priority-${String(t.priority).toLowerCase()}` : '';
     const updatedAt = rt.lastChangedAt ? rt.lastChangedAt * 1000 : t.mtime;
     main.innerHTML = `
@@ -1590,18 +1590,18 @@ function renderCard(t, projectActivity) {
           ${observeLedFor(displayState)}
           <div class="observe-hero-inner">
           <div class="runtime-state-line"><span class="runtime-status-icon" aria-hidden="true">${icon(runtimeStateIcon(displayState), 15)}</span><strong id="runtime-state">${esc(semanticActivity || DISPLAY_COPY[displayState] || displayState)}</strong></div>
-        <div id="runtime-activity" class="runtime-activity observe-stream">${runtimeActivityHtml(rawActivity || (archiveReceipt ? '归档操作已完成' : '最近没有 Agent 活动'))}</div>
+        <div id="runtime-activity" class="runtime-activity observe-stream">${runtimeActivityHtml(rawActivity || (archiveReceipt ? '归档完成' : '最近没有 Agent 活动'))}</div>
           ${runtimeNotice}
           ${`<button type="button" class="focus-control" data-focus-lock aria-pressed="${state.focusMode === 'manual'}">${focusLockHtml(state.focusMode === 'manual')}</button>`}
           </div>
         </div>
         <div class="runtime-row">
-          <span id="runtime-phase" class="runtime-phase">Phase · ${esc(phaseLabel)}</span>
+          <span id="runtime-phase" class="runtime-phase">阶段 · ${esc(phaseLabel)}</span>
           <span id="runtime-progress" class="runtime-progress">${progressLabel}</span>
         </div>
         <div class="meta${t.artifacts ? '' : ' rule'}">
           ${t.priority ? `<span class="chip priority${priorityClass}">${esc(t.priority)}</span>` : ''}
-          ${t.workflow ? `<span class="chip workflow-chip" title="工作流变体: ${esc(t.workflow)}">${esc(t.workflow)}</span>` : ''}
+          ${t.workflow ? `<span class="chip workflow-chip" title="工作流: ${esc(t.workflow)}">${esc(t.workflow)}</span>` : ''}
           ${t.branch ? `<span class="chip br branch-meta">${esc(t.branch)}</span>` : ''}
           ${liveBadge(t)}
         </div>
@@ -1655,7 +1655,7 @@ function renderCard(t, projectActivity) {
     card.dataset.kind = 'idle';
     grid.classList.add('center');
     renderPost(null);
-    main.innerHTML = `<div class="idle"><div class="w">空闲</div><p>没有进行中的任务<br/>开一个 Trellis task 再回来</p></div>`;
+    main.innerHTML = `<div class="idle"><div class="w">空闲</div><p>没有进行中的任务</p></div>`;
   }
 
   /* 动效：首次进入 stagger；聚焦切换时内容滑动淡入（GSAP 缺失 / 减少动态时跳过） */
@@ -2011,7 +2011,7 @@ function renderBack(t, docs, loading, error) {
       '</div>',
     ].join('');
   } else if (!docs || !docs.length) {
-    docsHtml = '<div class="doc dim">（这个任务还没有任何 markdown 文档）</div>';
+    docsHtml = '<div class="doc dim">无文档</div>';
   } else {
     const sel = docs.find(d => d.name === state.docSel) || docs[0];
     state.docSel = sel.name;
@@ -2045,7 +2045,7 @@ function renderBack(t, docs, loading, error) {
   const detailMetrics = metricTags(t);
   const inspectMode = state.evidenceTarget && keyOf(state.evidenceTarget) === keyOf(t) ? 'evidence' : 'detail';
   const inspectHeader = inspectMode === 'evidence'
-    ? `<div class="inspect-h"><span class="inspect-mode">活动证据</span><span class="inspect-task" title="${esc(t.title || t.id)}">${esc(t.title || t.id)}</span></div>`
+    ? `<div class="inspect-h"><span class="inspect-mode">证据</span><span class="inspect-task" title="${esc(t.title || t.id)}">${esc(t.title || t.id)}</span></div>`
     : '';
   const detailState = rt.displayState || 'idle';
   const detailPhase = t.phase && t.phase.label ? t.phase.label : (rt.phase || DISPLAY_COPY[detailState] || '—');
@@ -2054,12 +2054,12 @@ function renderBack(t, docs, loading, error) {
       <div class="detail-status-line state-${esc(detailState.replaceAll('_', '-'))}" title="${esc(detailActivity)}">
         <span class="detail-status-icon" aria-hidden="true">${icon(runtimeStateIcon(detailState), 14)}</span>
         <strong>${esc(DISPLAY_COPY[detailState] || detailState)}</strong>
-        <span class="detail-phase">Phase · ${esc(detailPhase)}</span>
+        ${detailPhase && detailPhase !== '—' && detailPhase !== (DISPLAY_COPY[detailState] || detailState) ? `<span class="detail-phase">阶段 · ${esc(detailPhase)}</span>` : ''}
         <span class="detail-activity">${esc(detailActivity)}</span>
       </div>` : '';
   const runtimeEvidence = inspectMode === 'evidence' ? `
       <div class="runtime-evidence">
-        <div class="b-label">未读活动证据</div>
+        <div class="b-label">活动证据</div>
         <div class="phase-trail">${phaseTrail || '—'}</div>
         <div class="runtime-back-activity">${esc(rt.activity || '暂无活动摘要')}</div>
         <ul id="runtime-timeline" class="runtime-timeline">${runtimeTrail}</ul>
@@ -2070,7 +2070,7 @@ function renderBack(t, docs, loading, error) {
       ${detailStatus}
       ${artsMini(t)}
       ${governingHtml}
-      ${detailMetrics ? `<div class="detail-metrics"><div class="b-label">任务指标</div>${detailMetrics}</div>` : ''}
+      ${detailMetrics ? `<div class="detail-metrics"><div class="b-label">指标</div>${detailMetrics}</div>` : ''}
       ${runtimeEvidence}
       ${docsHtml}
     </div>`;
@@ -2149,7 +2149,7 @@ function renderTree(focused) {
   indexedTasks = [];
   const ul = $('tree');
   ul.setAttribute('role', 'tree');
-  ul.setAttribute('aria-label', '任务树');
+  ul.setAttribute('aria-label', '任务');
   ul.innerHTML = '';
   let total = 0;
 
@@ -2238,7 +2238,7 @@ function taskNode(task, kids, focused, level) {
         ${isLive(task) ? '<span class="live-dot" title="有活跃会话"></span>' : ''}
         <div class="bar"><i style="width:${pct}%;background:${color}"></i></div>
       </div>
-      <div class="sub">${task.archived ? '<span class="archived-tag" title="已归档任务，仅查看">已归档</span>' : ''}${task.workflow ? `<span class="wf-tag" title="工作流: ${esc(task.workflow)}">${esc(task.workflow)}</span>` : ''}${esc(subLabel)}</div>
+      <div class="sub">${task.archived ? '<span class="archived-tag" title="已归档">已归档</span>' : ''}${task.workflow ? `<span class="wf-tag" title="工作流: ${esc(task.workflow)}">${esc(task.workflow)}</span>` : ''}${esc(subLabel)}</div>
     </div>
     ${task.archived ? '<span class="lane archived-lane" title="已归档">·</span>' : `<button type="button" class="tree-archive" data-key="${esc(key)}" title="归档 ${esc(task.title || task.id)}"
       aria-label="归档 ${esc(task.title || task.id)}">归档</button>`}
@@ -2382,9 +2382,9 @@ function renderRelations(focused) {
     { key: 'specs', label: '规范' },
   ];
   const VIEW_HINT = {
-    tasks: '任务状态 · 进度 · 待办 · 活跃会话',
-    links: '任务间共享同一决策/分析文档 = 同族关联',
-    specs: '项目沉淀的通用规范（trellis-update-spec）',
+    tasks: '状态 · 进度 · 待办 · 会话',
+    links: '共享文档即同族',
+    specs: '项目通用规范',
   };
   lanes.innerHTML =
     /* 第一行：目录（项目 tab，大号突出，放最上面） */
@@ -2510,7 +2510,7 @@ function renderRelations(focused) {
             <span class="rel-spec-cat">${showProject && s.project ? `${esc(s.project)} · ` : ''}${esc(s.category)}</span>
             <span class="rel-spec-status">${s.filled ? '✓ 已沉淀' : '○ 空模板'}</span>
             <span class="rel-spec-lines">${s.lineCount} 行</span>
-            ${refCount.get(s.path) ? `<span class="rel-spec-refs">${refCount.get(s.path)} 任务用</span>` : ''}
+            ${refCount.get(s.path) ? `<span class="rel-spec-refs">${refCount.get(s.path)} 引用</span>` : ''}
             ${s.paths && s.paths.length ? `<span class="rel-spec-paths-count" title="约束路径:\n${esc(s.paths.join('\n'))}">${s.paths.length} 约束</span>` : ''}
           </span>
         </summary>
@@ -2617,7 +2617,7 @@ function renderRelations(focused) {
     for (const g of sharedSpecGroups) for (const m of g.members) linkedTaskSet.add(keyOf(m));
     relCount = linkedTaskSet.size;
     if (!sharedGroups.length && !sharedSpecGroups.length) {
-      html += `<div class="tree-empty">暂无共享关联（任务间没有共同引用的决策/分析/规范）</div>`;
+      html += `<div class="tree-empty">暂无共享关联</div>`;
     } else {
       for (const g of sharedGroups) {
         const col = REL_SPEC_COLORS[specColorIndex(g.ref)];
@@ -2950,7 +2950,7 @@ function renderCapsule(t, projectActivity) {
 
   let displayState = 'idle';
   let rt = null;   /* 主任务 runtime view，供收缩态工具 badge 读取 */
-  let title = '暂无活跃任务';
+  let title = '空闲';
   let semanticActivity = '没有进行中的任务';
   let rawActivity = '';
   let progressText = '';
@@ -2981,10 +2981,10 @@ function renderCapsule(t, projectActivity) {
     rawActivity = (archiveReceipt && archiveReceipt.rawActivity) || String(rt.activity || '').trim();
     phaseText = t.phase && t.phase.label ? t.phase.label : (rt.phase || DISPLAY_COPY[displayState] || '—');
     previewExcerpt = t.excerpt || t.description || '';
-    if (displayState === 'failed') semanticActivity = liveActivity || '执行失败，查看详情';
-    if (displayState === 'blocked') semanticActivity = liveActivity || '任务已阻塞';
-    if (displayState === 'waiting_permission') semanticActivity = liveActivity || '需要授权';
-    if (displayState === 'waiting_question') semanticActivity = liveActivity || '等待你的回答';
+    if (displayState === 'failed') semanticActivity = liveActivity || '已失败';
+    if (displayState === 'blocked') semanticActivity = liveActivity || '已阻塞';
+    if (displayState === 'waiting_permission') semanticActivity = liveActivity || '待授权';
+    if (displayState === 'waiting_question') semanticActivity = liveActivity || '待回答';
     const subs = t.subtasks || [];
     if (subs.length) {
       const doneN = subs.filter(s => s.status === 'completed' || s.status === 'done').length;
@@ -3024,10 +3024,10 @@ function renderCapsule(t, projectActivity) {
   } else {
     displayState = 'idle';
     kind = 'idle';
-    title = '暂无活跃任务';
-    semanticActivity = '开一个 Trellis task 再回来';
+    title = '空闲';
+    semanticActivity = '没有进行中的任务';
     phaseText = '—';
-    previewExcerpt = '当前没有活跃任务';
+    previewExcerpt = '没有进行中的任务';
     progressText = '';
     showBar = false;
   }
@@ -3094,7 +3094,7 @@ function renderCapsule(t, projectActivity) {
   const previewActivity = $('capPreviewActivity');
   const previewExcerptEl = $('capPreviewExcerpt');
   if (previewState) previewState.textContent = semanticActivity || DISPLAY_COPY[displayState] || displayState || '空闲';
-  if (previewPhase) previewPhase.textContent = `Phase · ${phaseText}${t && t.workflow ? ` · ${t.workflow}` : ''}`;
+  if (previewPhase) previewPhase.textContent = `阶段 · ${phaseText}${t && t.workflow ? ` · ${t.workflow}` : ''}`;
   if (previewProgress) {
     previewProgress.textContent = t && progressText
       ? `开发 ${Math.round(Math.max(0, Math.min(1, t.progress || 0)) * 100)}% · ${progressText}`
@@ -3138,7 +3138,7 @@ function syncCapMenu() {
   if (lock) {
     const manual = state.focusMode === 'manual';
     lock.setAttribute('aria-pressed', String(manual));
-    lock.textContent = manual ? '解除锁定' : '锁定当前任务';
+    lock.textContent = manual ? '解锁' : '锁定';
   }
   const auto = $('btnCapAutoFollow');
   if (auto) {
@@ -3309,10 +3309,7 @@ async function setWslDistro(distro) {
 function renderWslSection(body) {
   if (!wslObserveSupported()) return;
   body.appendChild(secTitle('WSL 观察'));
-  const guide = document.createElement('div');
-  guide.className = 'hook-guide';
-  guide.innerHTML = `<strong>观察 WSL 内的 Trellis 项目</strong><span>在 Windows 上运行 Trellis Card，但 Agent（Claude / Codex 等）运行在 WSL 里。启用后，Agent 的 Hook 会写入 WSL 侧配置，项目以 <code>\\\\wsl$\\&lt;发行版&gt;\\...</code> 路径观察。</span>`;
-  body.appendChild(guide);
+  body.appendChild(note('Hook 写入 WSL，项目按 wsl$ 路径观察。'));
   const current = state.wslInfo.current;
   const distros = state.wslInfo.distros || [];
   const options = ['', ...distros];
@@ -3322,7 +3319,7 @@ function renderWslSection(body) {
   wrap.className = 'adm-row';
   const label = document.createElement('div');
   label.className = 'adm-info';
-  label.innerHTML = `<div class="adm-name">WSL 发行版</div><div class="adm-path">${current ? esc(current) : '未启用（仅观察 Windows 本机）'}</div>`;
+  label.innerHTML = `<div class="adm-name">WSL 发行版</div><div class="adm-path">${current ? '已启用' : '未启用'}</div>`;
   wrap.appendChild(label);
   const sel = document.createElement('select');
   sel.className = 'mini wsl-select';
@@ -3338,13 +3335,13 @@ function renderWslSection(body) {
   wrap.appendChild(sel);
   body.appendChild(wrap);
   if (distros.length === 0 && !current) {
-    body.appendChild(note('未检测到 WSL 发行版（需在 Windows 上运行，且已安装 WSL）。'));
+    body.appendChild(note('未检测到 WSL 发行版'));
   }
 }
 /* ---------- 全机扫描 ---------- */
 function machineScanPhaseLabel(phase) {
   return ({
-    idle: '未开始', enumerating: '正在枚举目标', walking: '扫描中',
+    idle: '未开始', enumerating: '枚举目标', walking: '扫描中',
     done: '已完成', cancelled: '已取消', failed: '失败',
   })[phase] || phase || '未开始';
 }
@@ -3435,7 +3432,7 @@ function machineScanProgressHtml() {
   const savedCount = state.machineScan.discoveredCount || 0;
   /* 未开始但有已保存结果：显示「上次扫描」而非「未开始 · 发现 0」，避免与下方结果行矛盾 */
   if (phase === 'idle' && savedCount > 0) {
-    return `<div class="adm-info"><div class="adm-name">上次扫描<span class="adm-count">已发现 ${savedCount} 个项目</span></div></div>`;
+    return `<div class="adm-info"><div class="adm-name">上次扫描<span class="adm-count">${savedCount} 个项目</span></div></div>`;
   }
   const stats = [];
   if (p.targetsTotal) stats.push(`目标 ${p.targetsDone || 0}/${p.targetsTotal}`);
@@ -3489,28 +3486,25 @@ function scanToggleRow(label, desc, on, onToggle) {
 }
 function renderMachineScanSection(body) {
   body.appendChild(secTitle('全机扫描'));
-  const guide = document.createElement('div');
-  guide.className = 'hook-guide';
-  const scope = state.machineScan.wslSupported ? '全部固定磁盘与 WSL 发行版' : '全部本地磁盘';
-  guide.innerHTML = `<strong>发现本机所有 .trellis</strong><span>只读遍历${esc(scope)}，不修改任何项目。结果会持久化，重启后无需重扫。</span>`;
-  body.appendChild(guide);
+  const scope = state.machineScan.wslSupported ? '全部磁盘与 WSL' : '全部本地磁盘';
+  body.appendChild(note(`只读遍历${scope}，不修改项目；结果持久化。`));
 
   body.appendChild(scanToggleRow(
-    '启用全机扫描',
-    '关闭后仅观察已添加的根目录',
+    '启用扫描',
+    '关闭后只观察根目录',
     state.machineScan.enabled,
     () => patchMachineScan({ enabled: !state.machineScan.enabled }),
   ));
   body.appendChild(scanToggleRow(
     '包含可移动磁盘',
-    'U 盘 / 移动硬盘，扫描较慢',
+    '扫描较慢',
     state.machineScan.includeRemovable,
     () => patchMachineScan({ includeRemovable: !state.machineScan.includeRemovable }),
   ));
 
   const excludeRow = document.createElement('div');
   excludeRow.className = 'adm-row';
-  excludeRow.innerHTML = `<div class="adm-info"><div class="adm-name">追加排除目录</div><div class="adm-path">逗号分隔，按目录名匹配</div></div>`;
+  excludeRow.innerHTML = `<div class="adm-info"><div class="adm-name">排除目录</div><div class="adm-path">逗号分隔</div></div>`;
   const input = document.createElement('input');
   input.type = 'text';
   input.className = 'mini-input';
@@ -3544,18 +3538,14 @@ function renderMachineScanSection(body) {
   actions.appendChild(actionBtn);
   body.appendChild(actions);
 
-  body.appendChild(note(
-    state.machineScan.discoveredCount
-      ? `已保存 ${state.machineScan.discoveredCount} 个项目的扫描结果`
-      : '尚未扫描；首次全盘扫描可能需要几分钟',
-  ));
+  if (!state.machineScan.discoveredCount) body.appendChild(note('首次扫描较慢'));
 }
 function renderHookSection(body) {
   body.appendChild(secTitle('Agent 接入'));
 
   const guide = document.createElement('div');
   guide.className = 'hook-guide';
-  guide.innerHTML = `<strong>让 Trellis Card 自动收到活动</strong><span>本机全局接入，一次安装即可观察多个 Trellis 项目；普通项目不会进入卡片。</span><span>选择 Agent，点击安装，然后重启对应 Agent。移除时只会删除 Trellis Card 自己的 Hook。</span>`;
+  guide.innerHTML = `<strong>本机全局接入</strong><span>安装后需重启 Agent</span><span>移除只删本应用 Hook</span>`;
   body.appendChild(guide);
 
   const actions = document.createElement('div');
@@ -3563,7 +3553,7 @@ function renderHookSection(body) {
   const refreshButton = document.createElement('button');
   refreshButton.type = 'button';
   refreshButton.className = 'mini hook-refresh';
-  refreshButton.innerHTML = `${icon('refresh', 12)}<span>重新检测</span>`;
+  refreshButton.innerHTML = `${icon('refresh', 12)}<span>检测</span>`;
   refreshButton.disabled = state.hookStatusLoading || !!state.hookUpdatingAgent;
   refreshButton.onclick = () => refreshHookStatuses(true);
   actions.appendChild(refreshButton);
@@ -3581,8 +3571,7 @@ function renderHookSection(body) {
     row.innerHTML = `
       <div class="adm-info">
         <div class="adm-name">${esc(agent.label)}<span class="hook-state hook-state-${tone}">${icon(statusIcon, 11)}<span>${esc(stateLabel)}</span></span></div>
-        <div class="hook-desc">${esc(agent.description)}</div>
-        <div class="adm-path">配置：${esc(configPath)}</div>
+        <div class="adm-path">${esc(configPath)}</div>
       </div>`;
     const button = document.createElement('button');
     button.type = 'button';
@@ -3602,7 +3591,7 @@ function renderHookSection(body) {
   }
 
   if (state.hookStatusError) {
-    const error = note(`读取 Hook 配置失败：${state.hookStatusError}`);
+    const error = note(`Hook 配置读取失败：${state.hookStatusError}`);
     error.classList.add('hook-error');
     body.appendChild(error);
   }
@@ -3615,7 +3604,7 @@ async function refreshHookStatuses(force = false) {
   if (state.adminOpen) render();
   try {
     const statuses = await call('get_hook_statuses');
-    if (!Array.isArray(statuses)) throw new Error('返回的 Hook 状态格式无效');
+    if (!Array.isArray(statuses)) throw new Error('Hook 状态格式无效');
     state.hookStatuses = statuses.filter((item) => item && HOOK_AGENTS.some((agent) => agent.id === item.agent));
   } catch (e) {
     state.hookStatusError = errMsg(e);
@@ -3635,7 +3624,7 @@ async function toggleHook(agent) {
   render();
   try {
     const next = await call('configure_hook', { agent, enabled });
-    if (!next || next.agent !== agent) throw new Error('返回的 Hook 状态格式无效');
+    if (!next || next.agent !== agent) throw new Error('Hook 状态格式无效');
     state.hookStatuses = state.hookStatuses.map((item) => item.agent === agent ? next : item);
     /* DSH 的 bridge 是 cordis 插件，需重启 DeepSeek Harness 服务本身。 */
     const restartHint = agent === 'dsh' ? '请重启 DeepSeek Harness' : `请重启 ${label}`;
@@ -3666,7 +3655,7 @@ function renderAdmin() {
 
   /* Configure：根目录可写在前，已发现项目只读在后 */
   body.appendChild(secTitle('根目录'));
-  if (!state.roots.length) body.appendChild(note('还没有根目录'));
+  if (!state.roots.length) body.appendChild(note('无根目录'));
   for (const r of state.roots) {
     const row = document.createElement('div');
     row.className = 'adm-row';
@@ -3682,12 +3671,12 @@ function renderAdmin() {
   const add = document.createElement('button');
   add.type = 'button';
   add.className = 'mini block';
-  add.textContent = '＋ 添加文件夹';
+  add.textContent = '添加';
   add.onclick = () => addRootFlow(false);
   body.appendChild(add);
 
   body.appendChild(secTitle('已发现项目'));
-  if (!state.projects.length) body.appendChild(note('没有发现 Trellis 项目'));
+  if (!state.projects.length) body.appendChild(note('未发现项目'));
   for (const p of state.projects) {
     const row = document.createElement('div');
     row.className = 'adm-row';
@@ -3736,7 +3725,7 @@ async function addRootFlow(fromSetup) {
     if (!path) return;   /* 用户取消 */
     const r = await call('add_root', { path });
     state.roots = (r && r.roots) || [];
-    toast('已添加文件夹');
+    toast('已添加');
     if (fromSetup) {
       await enterMain({ openHookSetup: true });
     } else {
@@ -4248,7 +4237,7 @@ function syncThemeChrome() {
 }
 function renderThemePicker() {
   const count = $('themeCount');
-  if (count) count.textContent = `${THEME_DEFS.length} styles`;
+  if (count) count.textContent = `${THEME_DEFS.length} 套`;
   const root = $('themeChoices');
   if (!root || root.childElementCount) {
     syncThemeChrome();
@@ -4258,7 +4247,6 @@ function renderThemePicker() {
     <button type="button" class="theme-choice" data-theme-choice="${theme.id}" aria-pressed="false" title="${esc(theme.family)}">
       <span class="theme-swatch" style="--swatch-a:${theme.swatch[0]};--swatch-b:${theme.swatch[1]}" aria-hidden="true"></span>
       <span class="theme-choice-label">${esc(theme.label)}</span>
-      <span class="theme-choice-meta">${esc(theme.family)}</span>
     </button>`).join('');
   root.querySelectorAll('[data-theme-choice]').forEach((choice) => {
     choice.onclick = (event) => {

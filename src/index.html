@@ -24,22 +24,21 @@
   <section class="setup" id="setup" hidden>
     <div class="setup-card">
       <div class="setup-logo">Trellis Card</div>
-      <h1 class="setup-title">开始使用 Trellis Card</h1>
-      <p class="setup-desc">选择一种项目接入方式，之后也可以在设置中调整。</p>
-      <div class="setup-options" role="group" aria-label="项目接入方式">
+      <h1 class="setup-title">接入项目</h1>
+      <div class="setup-options" role="group" aria-label="接入方式">
         <button type="button" class="setup-option" id="btnScanExisting">
           <span class="setup-option-icon" aria-hidden="true"><svg class="lucide" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="icons.svg#i-list"/></svg></span>
-          <span class="setup-option-copy"><strong>扫描已有项目</strong><small>选择一个根目录，自动发现其中的 Trellis 项目。</small></span>
+          <span class="setup-option-copy"><strong>扫描项目</strong><small>选择根目录</small></span>
           <svg class="lucide setup-option-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="icons.svg#i-chevron-right"/></svg>
         </button>
         <button type="button" class="setup-option" id="btnScanAll">
           <span class="setup-option-icon" aria-hidden="true"><svg class="lucide" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="icons.svg#i-activity"/></svg></span>
-          <span class="setup-option-copy"><strong>全机扫描</strong><small>自动扫描本机全部磁盘与 WSL，发现所有 Trellis 项目。</small></span>
+          <span class="setup-option-copy"><strong>全机扫描</strong><small>全部磁盘与 WSL</small></span>
           <svg class="lucide setup-option-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="icons.svg#i-chevron-right"/></svg>
         </button>
         <button type="button" class="setup-option" id="btnStartEmpty">
           <span class="setup-option-icon" aria-hidden="true"><svg class="lucide" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="icons.svg#i-activity"/></svg></span>
-          <span class="setup-option-copy"><strong>从零开始</strong><small>先进入卡片；安装 Hook 后，Agent 运行 Trellis 项目时会自动导入。</small></span>
+          <span class="setup-option-copy"><strong>稍后接入</strong><small>安装 Hook 后自动导入</small></span>
           <svg class="lucide setup-option-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="icons.svg#i-chevron-right"/></svg>
         </button>
       </div>
@@ -50,7 +49,6 @@
         <div class="setup-scan-stats" id="setupScanStats">—</div>
         <button type="button" class="mini block" id="btnSetupScanCancel">取消扫描</button>
       </div>
-      <p class="setup-note">Hook 在设置中安装，一次接入即可观察多个项目。</p>
     </div>
   </section>
 
@@ -88,7 +86,7 @@
         </div>
       </div>
       <div class="cap-menu-pop" id="capMenuPop" hidden>
-        <button type="button" class="cap-tool" id="btnCapLock" aria-pressed="false">锁定当前任务</button>
+        <button type="button" class="cap-tool" id="btnCapLock" aria-pressed="false">锁定</button>
         <button type="button" class="cap-tool setting" id="btnCapAutoFollow" role="switch" aria-checked="true"><span>自动跟随</span><i aria-hidden="true">开</i></button>
         <button type="button" class="cap-tool setting" id="btnCapTop" role="switch" aria-checked="false"><span>窗口置顶</span><i aria-hidden="true">关</i></button>
         <button type="button" class="cap-tool" id="btnCapSnap">吸附顶部</button>
@@ -114,9 +112,9 @@
           <span class="proj-chip-caret" aria-hidden="true"><svg class="lucide" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="icons.svg#i-chevron-down"/></svg></span>
         </button>
         <div class="topbar-actions">
-          <button type="button" class="iconbtn" id="btnTree" title="任务列表（L）" aria-label="打开任务列表" aria-expanded="false" aria-controls="list"><svg class="lucide" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="icons.svg#i-list"/></svg><span>列表</span></button>
-          <button type="button" class="iconbtn" id="btnRelations" title="任务关联" aria-label="打开任务关联" aria-expanded="false" aria-controls="relations"><svg class="lucide" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="icons.svg#i-share-2"/></svg><span>关联</span></button>
-          <button type="button" class="iconbtn menubtn" id="btnMenu" title="观察菜单" aria-label="打开观察菜单" aria-expanded="false" aria-controls="menuPop"><svg class="lucide" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="icons.svg#i-menu"/></svg></button>
+          <button type="button" class="iconbtn" id="btnTree" title="任务（L）" aria-label="打开任务" aria-expanded="false" aria-controls="list"><svg class="lucide" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="icons.svg#i-list"/></svg><span>任务</span></button>
+          <button type="button" class="iconbtn" id="btnRelations" title="关联" aria-label="打开关联" aria-expanded="false" aria-controls="relations"><svg class="lucide" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="icons.svg#i-share-2"/></svg><span>关联</span></button>
+          <button type="button" class="iconbtn menubtn" id="btnMenu" title="菜单" aria-label="打开菜单" aria-expanded="false" aria-controls="menuPop"><svg class="lucide" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="icons.svg#i-menu"/></svg></button>
           <button type="button" class="iconbtn flipbtn" id="btnFlip" title="详情" aria-label="打开任务详情"><svg class="lucide" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="icons.svg#i-book-open"/></svg><span>详情</span></button>
         </div>
       </div>
@@ -134,37 +132,37 @@
       <div class="menu-pop" id="menuPop" hidden>
         <div class="mp-group">
           <div class="mp-label">观察</div>
-          <button type="button" class="mp-row setting" id="btnAutoFollow" role="switch" aria-checked="true" title="重要状态是否自动切换任务">
+          <button type="button" class="mp-row setting" id="btnAutoFollow" role="switch" aria-checked="true" title="跟随当前任务">
             <span class="mp-label-wrap"><svg class="lucide" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="icons.svg#i-activity"/></svg>自动跟随</span><i aria-hidden="true">开</i>
           </button>
-          <button type="button" class="mp-row setting" id="btnTop" role="switch" aria-checked="false" title="窗口是否始终浮在其他应用之上">
+          <button type="button" class="mp-row setting" id="btnTop" role="switch" aria-checked="false" title="置顶">
             <span class="mp-label-wrap"><svg class="lucide" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="icons.svg#i-pin"/></svg>窗口置顶</span><i aria-hidden="true">关</i>
           </button>
-        </div>
-        <div class="mp-group">
-          <div class="mp-label">视图</div>
           <button type="button" class="mp-row" id="btnRefresh" title="快捷键 R"><span class="mp-label-wrap"><svg class="lucide" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="icons.svg#i-refresh"/></svg>刷新</span></button>
-          <button type="button" class="mp-row" id="btnCapsule" title="快捷键 C"><span class="mp-label-wrap"><svg class="lucide" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="icons.svg#i-panel-bottom"/></svg>进入胶囊</span></button>
         </div>
         <div class="mp-group">
-          <div class="mp-label">主题</div>
+          <div class="mp-label">窗口</div>
+          <button type="button" class="mp-row" id="btnCapsule" title="快捷键 C"><span class="mp-label-wrap"><svg class="lucide" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="icons.svg#i-panel-bottom"/></svg>胶囊</span></button>
+        </div>
+        <div class="mp-group">
+          <div class="mp-label">外观</div>
           <button type="button" class="mp-row" id="btnTheme" title="切换主题" aria-haspopup="dialog" aria-expanded="false" aria-controls="themePop">
             <span class="mp-label-wrap"><svg class="lucide" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="icons.svg#i-palette"/></svg>主题</span><i id="themeName">标本卡</i>
           </button>
         </div>
         <div class="mp-group">
           <div class="mp-label">配置</div>
-          <button type="button" class="mp-row" id="btnAdmin" title="根目录与项目" aria-expanded="false" aria-controls="admin">
+          <button type="button" class="mp-row" id="btnAdmin" title="设置" aria-expanded="false" aria-controls="admin">
             <span class="mp-label-wrap"><svg class="lucide" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="icons.svg#i-settings"/></svg>设置</span><em aria-hidden="true"><svg class="lucide" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="icons.svg#i-chevron-right"/></svg></em>
           </button>
         </div>
         <div class="mp-div"></div>
-        <button type="button" class="mp-row danger" id="btnHide" title="隐藏到托盘"><span class="mp-label-wrap"><svg class="lucide" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="icons.svg#i-eye-off"/></svg>隐藏窗口</span></button>
+        <button type="button" class="mp-row danger" id="btnHide" title="隐藏到托盘"><span class="mp-label-wrap"><svg class="lucide" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="icons.svg#i-eye-off"/></svg>隐藏</span></button>
       </div>
 
       <!-- 主题选择器：仅改变视觉 token，不改变 Trellis 信息结构 -->
       <div class="theme-pop" id="themePop" hidden role="dialog" aria-label="选择主题" aria-modal="false">
-        <div class="theme-pop-head"><span>主题</span><span id="themeCount">22 styles</span></div>
+        <div class="theme-pop-head"><span>主题</span><span id="themeCount">22 套</span></div>
         <div class="theme-grid" id="themeChoices"></div>
       </div>
 
@@ -186,14 +184,14 @@
       <!-- 任务树 sheet（导航） -->
       <div class="sheet list" id="list" aria-hidden="true">
         <div class="list-h">
-          <span>任务树</span>
+          <span>任务</span>
           <span class="sheet-h-right">
             <label class="archived-toggle" title="显示或隐藏已归档任务">
               <input type="checkbox" id="chkShowArchived" />
-              <span>显示已归档</span>
+              <span>含归档</span>
             </label>
             <span id="listCount">0</span>
-            <button type="button" class="mini sheet-close" id="btnTreeClose" title="关闭">收起</button>
+            <button type="button" class="mini sheet-close" id="btnTreeClose" title="关闭">关闭</button>
           </span>
         </div>
         <div class="sheet-filters stars" id="treeStars" aria-label="项目筛选"></div>
@@ -203,10 +201,10 @@
       <!-- 任务关联 sheet（共享 spec 聚类 + 属性泳道 + 父子标记） -->
       <div class="sheet list" id="relations" aria-hidden="true">
         <div class="list-h" data-tauri-drag-region>
-          <span>任务关联</span>
+          <span>关联</span>
           <span class="sheet-h-right">
             <span id="relationsCount">0</span>
-            <button type="button" class="mini sheet-close" id="btnRelationsClose" title="关闭">收起</button>
+            <button type="button" class="mini sheet-close" id="btnRelationsClose" title="关闭">关闭</button>
           </span>
         </div>
         <div class="relations-lanes" id="relationsLanes" aria-label="泳道过滤"></div>
@@ -217,7 +215,7 @@
       <div class="sheet admin settings" id="admin" aria-hidden="true">
         <div class="list-h">
           <span>设置</span>
-          <button type="button" class="mini sheet-close" id="btnAdminClose" title="关闭">收起</button>
+          <button type="button" class="mini sheet-close" id="btnAdminClose" title="关闭">关闭</button>
         </div>
         <div id="adminBody"></div>
       </div>
@@ -235,7 +233,7 @@
     <p id="updateNotes" class="update-notes" hidden></p>
     <div class="update-actions">
       <button type="button" class="update-btn primary" id="btnUpdateGo">更新</button>
-      <button type="button" class="update-btn" id="btnUpdateIgnore">忽略此版本</button>
+      <button type="button" class="update-btn" id="btnUpdateIgnore">忽略</button>
     </div>
   </div>
 </div>
