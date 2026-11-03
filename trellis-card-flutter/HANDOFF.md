@@ -6,10 +6,10 @@
 
 - `mini-trellis 0.3.2` 已全局安装，`mini-trellis doctor` 可执行。
 - `trellis-card-flutter` 已具备「Trellis → mini-trellis」安全迁移：预览、强制快照、调用官方 migrate、校验、三方比对回滚、冲突保全、审计、CLI / MCP / GUI。
-- 两个试点仓 `MNPDB-website` 与 `Linuxdo-fav` 各完成一次 apply + revert，当前均已回到 Trellis，git 工作区 0 差异，且可再次迁移。
+- 两个试点仓 `MNPDB-website` 与 `Linuxdo-fav` 已完成 apply + revert 验证，随后在 2026-11-03 全量迁移中正式迁移并推送。
 - 放量前回归仓 `bar-qd` 已完成 apply + revert：两次 dry-run 哈希一致（上游 0.3.2 未漂移），回滚后 git 0 差异、0 冲突。
-- 第一批放量完成：`Display-preset`、`Fantiadl` 已迁移并保留（未回滚），verify 与 doctor 均通过。
-- 其余约 55 个 Trellis 仓**尚未放量迁移**；另有 3 个无 `.git` 目录（`otakuroom-tools`、`southplus-script`、`Github-star`）待单独决策。
+- **全量迁移完成（2026-11-03）**：D:/Repo 下 41 个非镜像 Trellis 项目全部迁移并 verify 通过（0 partial / 0 failed）。其中 23 个已提交并推送，6 个无 origin 已提交未推送，8 个无 `.git` 仅迁移，4 个远端仓库已不存在无法推送。
+- 本仓 `trellis-card` 未迁移：它是迁移工具与观察器的宿主仓，保留 Trellis 作为测试样本。
 - 本次改动已提交；具体提交见 `git log -1`。
 
 ## 2. 能力边界（不要做偏）
@@ -109,6 +109,20 @@ tcard migrate list
 | `bar-qd` | 校验 421 项、doctor 通过 | 260 项校验、0 冲突、git 0 差异 | 放量前回归，两次 dry-run 哈希一致 |
 | `Display-preset` | 541 项校验、doctor 通过 | 未回滚（放量保留） | 第一批；2 个活跃任务归并进 research/legacy |
 | `Fantiadl` | 437 项校验、doctor 通过 | 未回滚（放量保留） | 第一批 |
+
+### 6.1 全量迁移结果（2026-11-03）
+
+范围：`D:/Repo` 下全部非镜像 Trellis 项目，共 41 个；全部 `state=applied`，verify 0 失败。
+
+| 状态 | 数量 | 说明 |
+|---|---|---|
+| 已迁移 + 提交 + 推送 | 23 | 含 3 个需 fetch+rebase 后推送成功 |
+| 已迁移 + 提交，无 origin | 6 | `PD5011`、`BingRewards`、`GithubRegister`、`Pixiv-scanpic`、`Harness-repo`、`ST-Codex-theme` |
+| 已迁移，无 `.git` | 8 | `Redmi-note9pro5G-256`、`PI`、`Azure-repo`、`Github-star`、`otakuroom-tools`、`southplus-script`、`xfz1986_usb_graphic_250224_rc_sign`、`TG-ADSkiller_bot` |
+| 已迁移 + 提交，远端不存在 | 4 | `Tavern/Project/MNP`、`btr`、`oc`、`tavern`（GitHub 返回 404） |
+
+未迁移：`trellis-card` 本仓（工具宿主，保留 Trellis 作为测试样本）。
+已跳过：镜像目录（`Instance/**`、`_plugin-backups-*`、`.archive/**`）；已不存在的 `Paranoia File & Text Encryption`、`ST-zip-converter`。
 
 试点报告见 `.trellis/tasks/archive/2026-11/11-03-trellis-to-mini-migration/research/pilot-report.md`（该目录按仓库策略不入库）。
 
