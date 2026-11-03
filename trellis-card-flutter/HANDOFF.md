@@ -8,7 +8,8 @@
 - `trellis-card-flutter` 已具备「Trellis → mini-trellis」安全迁移：预览、强制快照、调用官方 migrate、校验、三方比对回滚、冲突保全、审计、CLI / MCP / GUI。
 - 两个试点仓 `MNPDB-website` 与 `Linuxdo-fav` 各完成一次 apply + revert，当前均已回到 Trellis，git 工作区 0 差异，且可再次迁移。
 - 放量前回归仓 `bar-qd` 已完成 apply + revert：两次 dry-run 哈希一致（上游 0.3.2 未漂移），回滚后 git 0 差异、0 冲突。
-- 其余约 57 个 Trellis 仓**尚未放量迁移**。
+- 第一批放量完成：`Display-preset`、`Fantiadl` 已迁移并保留（未回滚），verify 与 doctor 均通过。
+- 其余约 55 个 Trellis 仓**尚未放量迁移**；另有 3 个无 `.git` 目录（`otakuroom-tools`、`southplus-script`、`Github-star`）待单独决策。
 - 本次改动已提交；具体提交见 `git log -1`。
 
 ## 2. 能力边界（不要做偏）
@@ -106,6 +107,8 @@ tcard migrate list
 | `MNPDB-website` | 校验 637 项、doctor 通过 | 345 项校验、git 0 差异 | 双向闭环 |
 | `Linuxdo-fav` | 修复快照缺口后校验 437 项 | 冲突 1 项被保全、git 0 差异 | 冲突不覆盖 |
 | `bar-qd` | 校验 421 项、doctor 通过 | 260 项校验、0 冲突、git 0 差异 | 放量前回归，两次 dry-run 哈希一致 |
+| `Display-preset` | 541 项校验、doctor 通过 | 未回滚（放量保留） | 第一批；2 个活跃任务归并进 research/legacy |
+| `Fantiadl` | 437 项校验、doctor 通过 | 未回滚（放量保留） | 第一批 |
 
 试点报告见 `.trellis/tasks/archive/2026-11/11-03-trellis-to-mini-migration/research/pilot-report.md`（该目录按仓库策略不入库）。
 
@@ -135,7 +138,8 @@ tcard migrate list
    - `tcard migrate status --project <path>` 是否为 `applied`；
    - `mini-trellis doctor --json` 是否通过。
 4. 任一失败立即停止，先 `tcard migrate revert --project <path> --yes`，不要继续下一仓。
-5. 目录批次建议：`D:/Repo/Github-repo` → `D:/Repo/Tavern-repo` → 其它；排除 `.history`、`Instance/`、`_plugin-backups-*` 等镜像目录。
+5. 每仓执行前先确认有 `.git` 且活跃任务数已知（活跃任务会被归并进 `research/legacy/`）。
+6. 目录批次建议：`D:/Repo/Github-repo` → `D:/Repo/Tavern-repo` → 其它；排除 `.history`、`Instance/`、`_plugin-backups-*` 等镜像目录。
 
 放量前建议再抽一个仓做 apply + revert 回归，确认上游版本未漂移（当前 0.3.2）。该项已于 2026-11-03 在 `bar-qd` 完成，可直接进入分批放量。
 
