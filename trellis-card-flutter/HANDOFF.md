@@ -7,7 +7,8 @@
 - `mini-trellis 0.3.2` 已全局安装，`mini-trellis doctor` 可执行。
 - `trellis-card-flutter` 已具备「Trellis → mini-trellis」安全迁移：预览、强制快照、调用官方 migrate、校验、三方比对回滚、冲突保全、审计、CLI / MCP / GUI。
 - 两个试点仓 `MNPDB-website` 与 `Linuxdo-fav` 各完成一次 apply + revert，当前均已回到 Trellis，git 工作区 0 差异，且可再次迁移。
-- 其余约 58 个 Trellis 仓**尚未放量迁移**。
+- 放量前回归仓 `bar-qd` 已完成 apply + revert：两次 dry-run 哈希一致（上游 0.3.2 未漂移），回滚后 git 0 差异、0 冲突。
+- 其余约 57 个 Trellis 仓**尚未放量迁移**。
 - 本次改动已提交；具体提交见 `git log -1`。
 
 ## 2. 能力边界（不要做偏）
@@ -104,6 +105,7 @@ tcard migrate list
 |---|---|---|---|
 | `MNPDB-website` | 校验 637 项、doctor 通过 | 345 项校验、git 0 差异 | 双向闭环 |
 | `Linuxdo-fav` | 修复快照缺口后校验 437 项 | 冲突 1 项被保全、git 0 差异 | 冲突不覆盖 |
+| `bar-qd` | 校验 421 项、doctor 通过 | 260 项校验、0 冲突、git 0 差异 | 放量前回归，两次 dry-run 哈希一致 |
 
 试点报告见 `.trellis/tasks/archive/2026-11/11-03-trellis-to-mini-migration/research/pilot-report.md`（该目录按仓库策略不入库）。
 
@@ -135,7 +137,7 @@ tcard migrate list
 4. 任一失败立即停止，先 `tcard migrate revert --project <path> --yes`，不要继续下一仓。
 5. 目录批次建议：`D:/Repo/Github-repo` → `D:/Repo/Tavern-repo` → 其它；排除 `.history`、`Instance/`、`_plugin-backups-*` 等镜像目录。
 
-放量前建议再抽一个仓做 apply + revert 回归，确认上游版本未漂移（当前 0.3.2）。
+放量前建议再抽一个仓做 apply + revert 回归，确认上游版本未漂移（当前 0.3.2）。该项已于 2026-11-03 在 `bar-qd` 完成，可直接进入分批放量。
 
 ## 8. 验证状态
 
