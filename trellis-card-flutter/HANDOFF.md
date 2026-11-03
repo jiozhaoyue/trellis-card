@@ -105,7 +105,7 @@ tcard migrate list
 | `MNPDB-website` | 校验 637 项、doctor 通过 | 345 项校验、git 0 差异 | 双向闭环 |
 | `Linuxdo-fav` | 修复快照缺口后校验 437 项 | 冲突 1 项被保全、git 0 差异 | 冲突不覆盖 |
 
-试点报告见 `.trellis/tasks/11-03-trellis-to-mini-migration/research/pilot-report.md`（该目录按仓库策略不入库）。
+试点报告见 `.trellis/tasks/archive/2026-11/11-03-trellis-to-mini-migration/research/pilot-report.md`（该目录按仓库策略不入库）。
 
 ### 实践中修掉的问题
 
