@@ -1,31 +1,23 @@
-node_modules/
-test/
-src-tauri/target/
-target/
-src-tauri/gen/
-scripts/__pycache__/
+# 归档区：旧版实现，仅作参考
+archive/node_modules/
+archive/src-tauri/target/
+archive/src-tauri/gen/
+archive/scripts/__pycache__/
 
-# macOS 系统文件
+# 新项目构建产物
+trellis-card-flutter/**/target/
+trellis-card-flutter/**/build/
+trellis-card-flutter/**/.dart_tool/
+trellis-card-flutter/**/node_modules/
+trellis-card-flutter/**/.flutter-plugins*
+
+# 通用构建产物
+node_modules/
+target/
 .DS_Store
 
-# 本地开发截图（不入库）
-docs/screenshots/dynamic-island-gallery/
-scripts/screenshot_gallery.py
-scripts/screenshot_v020.py
-scripts/compose_capsule.py
-
-# 本地开发工具状态（含绝对路径，不发布）
-.omc/
-.mai/
-.omx/
-src/.omc/
-src-tauri/.omc/
-
-# Trellis 工作流与平台接入文件（本次分享不入库）
+# Trellis 工作流与平台接入文件（沿用原仓策略，不入库）
 .trellis/
 .claude/
 .cursor/
 AGENTS.md
-
-# DSH bridge 开发验证产物（probe/fixture/假二进制；正式模板在 src-tauri/templates/dsh/）
-dsh-bridge/

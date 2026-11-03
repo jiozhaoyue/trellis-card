@@ -1,0 +1,197 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/Tiger-zzZ/trellis-card/contract/observation.schema.json",
+  "title": "Trellis Card Observation Contract",
+  "description": "Structured facts and pointers emitted by trellis-card. The project surfaces facts; it never summarizes. Consumers decide what matters.",
+  "oneOf": [
+    { "$ref": "#/definitions/LayerViewMachine" },
+    { "$ref": "#/definitions/LayerViewProject" },
+    { "$ref": "#/definitions/LayerViewItem" }
+  ],
+  "definitions": {
+    "Ecosystem": {
+      "type": "string",
+      "enum": ["trellis", "mini-trellis", "both", "unknown"]
+    },
+    "Layer": {
+      "type": "string",
+      "enum": ["machine", "project", "item"]
+    },
+    "ArtifactKind": {
+      "type": "string",
+      "enum": ["prd", "design", "implement", "check", "spec", "research", "journal", "other"]
+    },
+    "AnomalyKind": {
+      "type": "string",
+      "enum": [
+        "prd-placeholder",
+        "unarchived-completed",
+        "empty-spec",
+        "missing-research",
+        "broken-reference",
+        "missing-workflow",
+        "stale"
+      ]
+    },
+    "Pointer": {
+      "type": "object",
+      "required": ["stable_id", "path", "valid"],
+      "properties": {
+        "stable_id": { "type": "string", "description": "Stable artifact id, e.g. trellis:t1:prd" },
+        "path": { "type": "string", "description": "Path relative to the project root" },
+        "anchor": { "type": "string", "description": "Optional semantic anchor, e.g. a heading text" },
+        "valid": { "type": "boolean", "description": "False when the target no longer resolves" }
+      },
+      "additionalProperties": false
+    },
+    "MemoryArtifact": {
+      "type": "object",
+      "required": ["id", "kind", "pointer", "bytes"],
+      "properties": {
+        "id": { "type": "string" },
+        "kind": { "$ref": "#/definitions/ArtifactKind" },
+        "pointer": { "$ref": "#/definitions/Pointer" },
+        "bytes": { "type": "integer", "minimum": 0 },
+        "modified": { "type": "string", "description": "RFC 3339 UTC timestamp" }
+      },
+      "additionalProperties": false
+    },
+    "WorkItem": {
+      "type": "object",
+      "required": ["id", "title", "status"],
+      "properties": {
+        "id": { "type": "string", "description": "Stable id within the project, e.g. a Trellis task slug" },
+        "title": { "type": "string" },
+        "status": { "type": "string" },
+        "assignee": { "type": "string" },
+        "created": { "type": "string" },
+        "updated": { "type": "string" },
+        "artifacts": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/MemoryArtifact" }
+        }
+      },
+      "additionalProperties": false
+    },
+    "Anomaly": {
+      "type": "object",
+      "required": ["kind", "message"],
+      "properties": {
+        "kind": { "$ref": "#/definitions/AnomalyKind" },
+        "message": { "type": "string" },
+        "pointer": { "$ref": "#/definitions/Pointer" }
+      },
+      "additionalProperties": false
+    },
+    "Counts": {
+      "type": "object",
+      "properties": {
+        "tasks_active": { "type": "integer", "minimum": 0 },
+        "tasks_archived": { "type": "integer", "minimum": 0 },
+        "specs": { "type": "integer", "minimum": 0 },
+        "research": { "type": "integer", "minimum": 0 },
+        "journals": { "type": "integer", "minimum": 0 }
+      },
+      "additionalProperties": false
+    },
+    "ProjectBrief": {
+      "type": "object",
+      "description": "Machine-layer row: counts and anomaly kinds only, never anomaly details.",
+      "required": ["id", "name", "path", "ecosystem", "confidence", "tasks_active", "specs", "research", "anomalies"],
+      "properties": {
+        "id": { "type": "string", "description": "Normalized absolute path" },
+        "name": { "type": "string" },
+        "path": { "type": "string" },
+        "ecosystem": { "$ref": "#/definitions/Ecosystem" },
+        "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+        "is_mirror": { "type": "boolean" },
+        "last_activity": { "type": "string" },
+        "tasks_active": { "type": "integer", "minimum": 0 },
+        "specs": { "type": "integer", "minimum": 0 },
+        "research": { "type": "integer", "minimum": 0 },
+        "anomalies": { "type": "integer", "minimum": 0 },
+        "anomaly_kinds": { "type": "array", "items": { "$ref": "#/definitions/AnomalyKind" } }
+      },
+      "additionalProperties": false
+    },
+    "ProjectSummary": {
+      "type": "object",
+      "required": ["id", "name", "path", "ecosystem", "confidence", "counts", "anomalies"],
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "path": { "type": "string" },
+        "ecosystem": { "$ref": "#/definitions/Ecosystem" },
+        "confidence": { "type": "number" },
+        "is_mirror": { "type": "boolean" },
+        "mirror_of": { "type": "string" },
+        "last_activity": { "type": "string" },
+        "counts": { "$ref": "#/definitions/Counts" },
+        "anomalies": { "type": "array", "items": { "$ref": "#/definitions/Anomaly" } }
+      },
+      "additionalProperties": false
+    },
+    "ProjectDetail": {
+      "type": "object",
+      "required": ["summary"],
+      "properties": {
+        "summary": { "$ref": "#/definitions/ProjectSummary" },
+        "work_items": { "type": "array", "items": { "$ref": "#/definitions/WorkItem" } },
+        "artifacts": { "type": "array", "items": { "$ref": "#/definitions/MemoryArtifact" } }
+      },
+      "additionalProperties": false
+    },
+    "WorkspaceStats": {
+      "type": "object",
+      "required": ["projects", "mirrors", "active_tasks", "anomalies"],
+      "properties": {
+        "projects": { "type": "integer", "minimum": 0 },
+        "mirrors": { "type": "integer", "minimum": 0 },
+        "active_tasks": { "type": "integer", "minimum": 0 },
+        "anomalies": { "type": "integer", "minimum": 0 }
+      },
+      "additionalProperties": false
+    },
+    "Workspace": {
+      "type": "object",
+      "required": ["hostname", "os", "generated_at", "projects", "stats"],
+      "properties": {
+        "hostname": { "type": "string" },
+        "os": { "type": "string" },
+        "generated_at": { "type": "string" },
+        "projects": { "type": "array", "items": { "$ref": "#/definitions/ProjectBrief" } },
+        "stats": { "$ref": "#/definitions/WorkspaceStats" }
+      },
+      "additionalProperties": false
+    },
+    "Budgets": {
+      "type": "object",
+      "required": ["layer", "token_estimate", "budget", "truncated", "omitted", "data"],
+      "properties": {
+        "layer": { "$ref": "#/definitions/Layer" },
+        "token_estimate": { "type": "integer", "minimum": 0 },
+        "budget": { "type": "integer", "minimum": 0 },
+        "truncated": { "type": "boolean" },
+        "omitted": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "LayerViewMachine": {
+      "allOf": [
+        { "$ref": "#/definitions/Budgets" },
+        { "properties": { "layer": { "const": "machine" }, "data": { "$ref": "#/definitions/Workspace" } } }
+      ]
+    },
+    "LayerViewProject": {
+      "allOf": [
+        { "$ref": "#/definitions/Budgets" },
+        { "properties": { "layer": { "const": "project" }, "data": { "$ref": "#/definitions/ProjectDetail" } } }
+      ]
+    },
+    "LayerViewItem": {
+      "allOf": [
+        { "$ref": "#/definitions/Budgets" },
+        { "properties": { "layer": { "const": "item" }, "data": { "$ref": "#/definitions/WorkItem" } } }
+      ]
+    }
+  }
+}

@@ -1,0 +1,34 @@
+name: rust
+
+on:
+  push:
+    paths:
+      - "trellis-card-flutter/**"
+      - ".github/workflows/rust.yml"
+  pull_request:
+    paths:
+      - "trellis-card-flutter/**"
+      - ".github/workflows/rust.yml"
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: trellis-card-flutter
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: trellis-card-flutter
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo test --workspace
+      - run: cargo build --release -p trellis-card-cli -p trellis-card-mcp

@@ -1,0 +1,14 @@
+[package]
+name = "trellis-card-mcp"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "tcard-mcp"
+path = "src/main.rs"
+
+[dependencies]
+trellis-card-core = { path = "../core" }
+serde_json.workspace = true
+anyhow.workspace = true
