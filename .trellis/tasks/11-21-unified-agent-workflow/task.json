@@ -1,0 +1,32 @@
+{
+  "id": "unified-agent-workflow",
+  "name": "unified-agent-workflow",
+  "title": "跨harness统一agent工作流体系",
+  "description": "全机盘点所有harness配置/提示词/模型运行器；联网构建AI IDE GUI功能矩阵；10轮×4题问答定案；产出分层规则体系(绝对通用层/仓群层)、必读提示词同步隔离机制、蜂群工作流铁律、T3 code编排与额度分配、trellis全量转mini-trellis清理。与10-23-machine-wide-trellis-observer为独立工程，探查时引用其可复用产出",
+  "status": "in_progress",
+  "dev_type": null,
+  "scope": null,
+  "package": null,
+  "priority": "P1",
+  "creator": "jiozhaoyue",
+  "assignee": "jiozhaoyue",
+  "createdAt": "2026-11-21",
+  "completedAt": null,
+  "branch": "main",
+  "base_branch": "main",
+  "worktree_path": null,
+  "commit": null,
+  "pr_url": null,
+  "subtasks": [],
+  "children": [
+    "11-21-machine-harness-scan",
+    "11-21-web-capability-matrix",
+    "11-21-qa-decisions",
+    "11-21-rule-layering-impl",
+    "11-21-trellis-mini-migration"
+  ],
+  "parent": null,
+  "relatedFiles": [],
+  "notes": "",
+  "meta": {}
+}
