@@ -21,3 +21,6 @@ target/
 .claude/
 .cursor/
 AGENTS.md
+
+# 研究用临时解包目录（内含 node_modules），不入库
+.trellis/tasks/*/research/tmp-*/
