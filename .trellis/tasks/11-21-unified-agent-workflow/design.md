@@ -85,7 +85,7 @@ L2 仓级（各仓自有 spec）        → 各仓 .trellis/spec（全机 85 个
 
 ## 6. 验收清单（清单制逐项）
 
-- [x] L0 真源落盘 Harness-repo（19 号草稿正文）且 git 提交（local e66ac93+587ab89；tavern-harness 远端已推✓ c3ae30f→6401ad4；Harness-repo 远端已建、推送受阻=GitHub 100MB 大文件上限（历史 2 大文件），待主人裁决剥离方案——handoff-20261122.md §六）
+- [x] L0 真源落盘 Harness-repo（19 号草稿正文）且 git 提交（local e66ac93+587ab89；tavern-harness 远端已推✓ c3ae30f→6401ad4；Harness-repo 经临时快照仓方案推送成功——远端 master=治理快照、本地完整历史保留，handoff-20261122.md §六）
 - [x] 同步验证：改真源→蜂群逐仓写 spec+index→≥3 仓 L0 摘要文件内容哈希更新 + mem recall 精确 query 命中（--limit 保底）。M-02 冲突已闭环——主人 2026-11-22 裁定=蜂群逐仓 Edit，16 仓写入零失败、哈希与 mem recall 命中逐仓吻合（30 号报告 §一/§四/§五）
 - [x] 隔离验证：各仓项目自有 spec 与 L0 摘要分文件存放，蜂群 Edit 只写 L0 摘要文件不碰项目自有 spec，仓内自有规则零覆盖（实施位置=批次 2.2，已执行：显式 pathspec、`git show` 仅新增行、主人遗留改动零卷入，见 30 号报告 §二.5/§四/§五）
 - [x] 6 GUI 必读在场验证（人格+铁律+M-01~M-05）：6 类 harness 全局文件全部落地且带真源指针段（zcode/claude/codex/opencode/workbuddy/gemini，30 号报告 §四.6）；注：agy `.github/instructions` 派生因路径冲突待主人裁定，归收尾蜂群

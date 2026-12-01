@@ -16,7 +16,7 @@
   - 注：19 号草稿 :267/:273/:275/:364 仍写旧托管块发放口径（已被 23 号实测证伪），重跑 1.1 时严禁照抄，以真源 :6/:299 当前口径为准（防回灌，2026-11-22 红队修正）
 - [x] 1.2 裁决点①②③④结果写入真源（模型口径/融合方式/iron-rules/互斥陈述）
 - [x] 1.3 zcode 全局 AGENTS.md 与真源对齐（含 iron-rules.md 缺位修复，路径=spec+mem recall 发放层，与 prd.md:125/design.md:81 二轮修正后口径一致）——已落地：头部第3行真源声明 + §12.5 派生副本口径改写两处良性变更，改前备份 `.bak-20261122` 在场（30 号报告 §五.5a）
-- [x] 1.4 git 提交 Harness-repo（本地提交 e66ac93+587ab89；tavern-harness 远端已推✓；Harness-repo 远端已建、推送受阻=GitHub 100MB 大文件上限待主人裁决剥离方案，handoff-20261122.md §六）
+- [x] 1.4 git 提交 Harness-repo（本地提交 e66ac93+587ab89；tavern-harness 远端已推✓；Harness-repo 经临时快照仓方案推送成功——远端 master=治理快照，handoff-20261122.md §六）
 
 ## 批次 2：逐仓 spec+mem recall 发放与派生落位
 

@@ -18,7 +18,7 @@
 - [x] 10 轮问答全部完成，每轮结论落入本 prd（40 题全部定案，见下方问答定案记录）
 - [x] 功能矩阵（核心 6 GUI + 更广产品）产出且逐格带官方来源（11+12 号矩阵报告 + 11 维终稿定案→归档归批次 5）
 - [x] 分层规则体系方案获主人批准后才进入实施（design.md/implement.md 已写入，主人已拍板 6 项裁决并授权 task.py start）
-- [x] 真源落盘 + git 远端同步（L0 真源写入 Harness-repo 并本地提交 e66ac93+587ab89；tavern-harness 远端已建已推 c3ae30f→6401ad4；Harness-repo 远端已建但推送受阻=GitHub 100MB 大文件上限——历史含 torch whl 109MB/AtelierMisaka zip 115MB（工作区已清除），待主人裁决剥离方案，详见 handoff-20261122.md §六）
+- [x] 真源落盘 + git 远端同步（L0 真源写入 Harness-repo 并本地提交 e66ac93+587ab89；tavern-harness 远端已建已推 c3ae30f→6401ad4；Harness-repo 经临时快照仓方案推送成功——远端 master=治理核心快照，本地完整历史保留，2026-11-22 深夜闭环）
 - [ ] trellis 残留清单获主人逐批批准后清理（清理前 git 快照备份）→ 归批次 3，待主人逐批请批
 
 ## 问答定案记录（持续更新）
@@ -130,7 +130,7 @@
 
 - **M-02 发放方式裁定 = 蜂群逐仓 Edit**：admin 真源定案后不再走 mini-trellis 托管块注入，改由蜂群逐仓 Edit 写入（有 `.trellis/spec` 的仓写 `l0-abstract.md` 摘要并更新索引；无 spec 的仓写 `AGENTS.md` 的 3 行 L0 真源指针段）。design.md:89 / implement.md:23,25 原标注的"M-02 冲突待裁定"就此闭环。30 号报告 §一/§五：16 仓写入零失败。
 - **全部 git 化（2026-11-22 深夜终态）**：16 仓全部纳入 git 管控并全部推送同步——14 个既有 git 仓提交推送（bar-qd 非破坏性 rebase 后推成）；4 个受限仓由主代理依主人「全部要 git」指令全部收编：Display-preset/PixivALL 建私有远端并推送✓、Notepad--/danbooru-Scraper git init+首提交+建仓推送✓（handoff-20261122.md §三）。全程显式 pathspec、无 force push、主人遗留改动零卷入。
-- **治理双仓远端**：两个私有远端均已建立（github.com/jiozhaoyue/Harness-repo、tavern-harness origin）；tavern-harness 已推✓（c3ae30f→6401ad4 重渲染后同步）；Harness-repo 推送受阻=GitHub 拒收历史大文件（torch whl 109.25MB/AtelierMisaka zip 115.41MB 超 100MB 上限，pre-receive declined），工作区已干净、待主人裁决剥离方案（filter-repo 历史重写/orphan 快照分支/保持本地）——真实出处=主代理 2026-11-22 后台推送日志与 ls-remote 核验（30 号报告写作时点尚无此结论，三件套原引用的「§六.2」不存在，主代理据此更正依据）。
+- **治理双仓远端（终态✅）**：两个私有远端均已建立并全部推送闭环——tavern-harness 直推✓（c3ae30f→6401ad4 重渲染后同步）；Harness-repo 因历史大文件（torch whl 109.25MB/AtelierMisaka zip 115.41MB 超 GitHub 100MB 上限）无法直推完整历史，经**临时快照仓方案**推送治理核心快照成功（HTTP/1.1+postBuffer=500MB，RETRY2_EXIT=0），本地完整历史保留、temp 已清理。
 - **iron-rules.md 不单独落地**：采纳 2026-11-22 二轮修正口径——mini-trellis 0.3.2 托管块内容固定不可定制、无法承载用户自定义发放；真源唯一在 Harness-repo，iron-rules 走 spec + mem recall 发放层，不单独落地 iron-rules.md 文件（与真源 :296/:300、design.md:81、implement.md:18 一致）。
 - **人格真源确立**：猫猫人格唯一真源 = `D:/Repo/Harness-repo/docs/harness/persona-source.md`（五节：自称称呼/口癖语气/全中文思维链/架构双层/全程出声）；workbuddy `SOUL.md`/`IDENTITY.md` 从该真源派生（30 号报告 §五.5c），`USER.md`/`BOOTSTRAP.md` 依"真源未规定、依归档原则主动保留原样"保留不改。
 
